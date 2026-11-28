@@ -11,6 +11,7 @@ import { prepareImageForUpload, type ImageUploadPreset } from '@/utils/imageComp
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     credentials: 'include',
+    cache: 'no-store',
     headers: {
       'Content-Type': 'application/json',
       ...(options?.headers ?? {}),

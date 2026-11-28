@@ -326,7 +326,7 @@ export async function listMembers(query: MemberQuery): Promise<PaginatedMembers>
   const status = (query.status ?? '').trim();
   const highCommand = query.highCommand;
   const page = Math.max(1, Number(query.page) || 1);
-  const limit = Math.min(50, Math.max(1, Number(query.limit) || 12));
+  const limit = Math.min(200, Math.max(1, Number(query.limit) || 12));
 
   const sql = getSql();
   if (!sql) {

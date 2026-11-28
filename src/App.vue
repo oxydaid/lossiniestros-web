@@ -10,7 +10,14 @@ import { useSiteStore } from '@/stores/siteStore';
 const route = useRoute();
 const siteStore = useSiteStore();
 
-const isAdminRoute = computed(() => route.path.startsWith('/admin'));
+const isAdminRoute = computed(() => {
+  if (route.path.startsWith('/admin')) return true;
+  // Prevent flash of public navbar/footer before async initial route resolution finishes
+  if (route.matched.length === 0 && typeof window !== 'undefined') {
+    return window.location.pathname.startsWith('/admin');
+  }
+  return false;
+});
 
 onMounted(() => {
   siteStore.fetchHomeData();

@@ -6,7 +6,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'GET') {
     try {
       const items = await listRanks();
-      res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60');
+      res.setHeader('Cache-Control', 'no-store, max-age=0');
       return res.status(200).json({ items });
     } catch (err) {
       return res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to list ranks' });

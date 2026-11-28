@@ -55,7 +55,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         page: q.page ? Number(q.page) : 1,
         limit: q.limit ? Number(q.limit) : 12,
       });
-      res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60');
+      res.setHeader('Cache-Control', 'no-store, max-age=0');
       return res.status(200).json(result);
     } catch (err) {
       return res.status(500).json({

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { Dialog, DialogPanel, DialogTitle, TransitionRoot } from '@headlessui/vue';
-import { Edit3, Plus, Search, Shield, Trash2, X } from 'lucide-vue-next';
+import { Edit3, Plus, Search, Shield, Trash2 } from 'lucide-vue-next';
 import { api } from '@/services/api';
 import { useSiteStore } from '@/stores/siteStore';
 import { useToastStore } from '@/stores/toastStore';
@@ -10,6 +9,7 @@ import ImageInput from '@/components/admin/ImageInput.vue';
 import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
+import UiDialog from '@/components/ui/UiDialog.vue';
 import UiInput from '@/components/ui/UiInput.vue';
 import UiLabel from '@/components/ui/UiLabel.vue';
 import UiSelect, { type SelectOption } from '@/components/ui/UiSelect.vue';
@@ -99,7 +99,7 @@ async function loadLookups() {
 async function loadMembers() {
   loading.value = true;
   try {
-    const [memRes] = await Promise.all([api.getMembers({ limit: 50, page: 1 }), loadLookups()]);
+    const [memRes] = await Promise.all([api.getMembers({ limit: 200, page: 1 }), loadLookups()]);
     members.value = memRes.items;
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Gagal memuat data member.');
@@ -137,11 +137,17 @@ async function handleSaveMember() {
   saving.value = true;
   try {
     if (editingId.value !== null) {
-      await api.updateMember(editingId.value, form.value);
-      toast.success(`Data ${form.value.ic_name} berhasil diperbarui.`);
+      const updated = await api.updateMember(editingId.value, form.value);
+      members.value = members.value
+        .map((m) => (m.id === updated.id ? updated : m))
+        .sort((a, b) => a.display_order - b.display_order || a.id - b.id);
+      toast.success(`Data ${updated.ic_name} berhasil diperbarui.`);
     } else {
-      await api.createMember(form.value);
-      toast.success(`${form.value.ic_name} berhasil ditambahkan.`);
+      const created = await api.createMember(form.value);
+      members.value = [...members.value, created].sort(
+        (a, b) => a.display_order - b.display_order || a.id - b.id
+      );
+      toast.success(`${created.ic_name} berhasil ditambahkan.`);
     }
     editorOpen.value = false;
     await Promise.all([loadMembers(), siteStore.refreshHighCommand()]);
@@ -157,21 +163,20 @@ async function confirmDelete() {
   const target = deleteTarget.value;
   try {
     await api.deleteMember(target.id);
-    toast.success(`${target.ic_name} dihapus dari daftar.`);
+    members.value = members.value.filter((m) => m.id !== target.id);
     deleteTarget.value = null;
+    toast.success(`${target.ic_name} dihapus dari daftar.`);
     await Promise.all([loadMembers(), siteStore.refreshHighCommand()]);
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Gagal menghapus member.');
   }
 }
 
-defineExpose({ reload: loadMembers });
-
 onMounted(loadMembers);
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="space-y-6 min-w-0">
     <!-- Top Bar -->
     <UiCard class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="relative flex-1 max-w-md">
@@ -195,7 +200,7 @@ onMounted(loadMembers);
       Memuat daftar anggota...
     </UiCard>
 
-    <UiCard v-else class="overflow-hidden">
+    <UiCard v-else class="overflow-hidden min-w-0">
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead>
@@ -266,148 +271,129 @@ onMounted(loadMembers);
       </div>
     </UiCard>
 
-    <!-- Create / Edit Member Modal -->
-    <TransitionRoot appear :show="editorOpen" as="template">
-      <Dialog as="div" class="relative z-50" @close="editorOpen = false">
-        <div class="fixed inset-0 bg-black/80 backdrop-blur-sm" aria-hidden="true" />
-        <div class="fixed inset-0 overflow-y-auto p-4 sm:p-6">
-          <div class="flex min-h-full items-center justify-center">
-            <DialogPanel class="w-full max-w-2xl rounded-lg bg-surface border border-gold/30 p-6 sm:p-8 shadow-2xl">
-              <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
-                <DialogTitle as="h3" class="font-heading text-3xl uppercase text-gold">
-                  {{ editingId !== null ? 'Edit Anggota' : 'Tambah Anggota Baru' }}
-                </DialogTitle>
-                <UiButton variant="ghost" size="icon" aria-label="Tutup form anggota" @click="editorOpen = false">
-                  <X class="w-4 h-4" />
-                </UiButton>
-              </div>
+    <!-- Create / Edit Member Modal (Reka UI Dialog so SelectPortal never closes parent modal) -->
+    <UiDialog
+      v-model:open="editorOpen"
+      :title="editingId !== null ? 'Edit Anggota' : 'Tambah Anggota Baru'"
+      max-width-class="max-w-2xl"
+    >
+      <form class="space-y-5" @submit.prevent="handleSaveMember">
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <UiLabel for="member-ic-name">Nama IC *</UiLabel>
+            <UiInput
+              id="member-ic-name"
+              v-model="form.ic_name"
+              required
+              type="text"
+              placeholder="Contoh: Mateo Mendoza"
+            />
+          </div>
 
-              <form class="space-y-5" @submit.prevent="handleSaveMember">
-                <div class="grid sm:grid-cols-2 gap-4">
-                  <div>
-                    <UiLabel for="member-ic-name">Nama IC *</UiLabel>
-                    <UiInput
-                      id="member-ic-name"
-                      v-model="form.ic_name"
-                      required
-                      type="text"
-                      placeholder="Contoh: Mateo Mendoza"
-                    />
-                  </div>
+          <div>
+            <UiLabel for="member-rank-select">Jabatan Kartel *</UiLabel>
+            <UiSelect
+              id="member-rank-select"
+              v-model="form.rank"
+              :options="rankOptions"
+              placeholder="Pilih Jabatan..."
+            />
+          </div>
 
-                  <div>
-                    <UiLabel for="member-rank-select">Jabatan Kartel *</UiLabel>
-                    <UiSelect
-                      id="member-rank-select"
-                      v-model="form.rank"
-                      :options="rankOptions"
-                      placeholder="Pilih Jabatan..."
-                    />
-                  </div>
+          <div>
+            <UiLabel for="member-division-select">Divisi *</UiLabel>
+            <UiSelect
+              id="member-division-select"
+              v-model="form.division"
+              :options="divisionOptions"
+              placeholder="Pilih Divisi..."
+            />
+          </div>
 
-                  <div>
-                    <UiLabel for="member-division-select">Divisi *</UiLabel>
-                    <UiSelect
-                      id="member-division-select"
-                      v-model="form.division"
-                      :options="divisionOptions"
-                      placeholder="Pilih Divisi..."
-                    />
-                  </div>
-
-                  <div class="grid grid-cols-2 gap-3">
-                    <div>
-                      <UiLabel for="member-status-select">Status</UiLabel>
-                      <UiSelect
-                        id="member-status-select"
-                        :model-value="form.status"
-                        :options="statusOptions"
-                        @update:model-value="(v) => (form.status = v as MemberStatus)"
-                      />
-                    </div>
-                    <div>
-                      <UiLabel for="member-order">Urutan</UiLabel>
-                      <UiInput
-                        id="member-order"
-                        :model-value="form.display_order"
-                        type="number"
-                        min="1"
-                        @update:model-value="(v) => (form.display_order = Number(v) || 100)"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div class="flex items-center justify-between gap-4 rounded-md bg-dark/50 border border-white/10 px-4 py-3">
-                  <div>
-                    <p class="text-xs font-medium text-cream">Tampilkan di High Command (Beranda)</p>
-                    <p class="text-[11px] text-white/45">4 anggota High Command urutan teratas tampil di halaman utama.</p>
-                  </div>
-                  <UiSwitch v-model="form.is_high_command" />
-                </div>
-
-                <ImageInput id="member-avatar-input" v-model="form.avatar_url" label="Foto Karakter IC" />
-
-                <div>
-                  <div class="flex items-center justify-between mb-1.5">
-                    <UiLabel class="mb-0">Keterangan / Biografi IC (Markdown)</UiLabel>
-                    <button
-                      type="button"
-                      class="text-[11px] uppercase tracking-wider text-gold hover:underline cursor-pointer"
-                      @click="showBioPreview = !showBioPreview"
-                    >
-                      {{ showBioPreview ? 'Mode Edit' : 'Preview Typography' }}
-                    </button>
-                  </div>
-
-                  <UiTextarea
-                    v-if="!showBioPreview"
-                    v-model="form.bio"
-                    rows="5"
-                    placeholder="Tulis biografi IC dengan Markdown (**bold**, *italic*, ### heading, > quote, - list)..."
-                    class="font-mono text-xs"
-                  />
-                  <div
-                    v-else
-                    class="rounded-md bg-dark border border-white/15 p-4 max-h-60 overflow-y-auto prose prose-sm prose-invert prose-cartel max-w-none"
-                    v-html="bioPreviewHtml"
-                  />
-                </div>
-
-                <div class="flex justify-end gap-3 pt-4 border-t border-white/10">
-                  <UiButton variant="outline" @click="editorOpen = false">Batal</UiButton>
-                  <UiButton type="submit" :disabled="saving">
-                    {{ saving ? 'Menyimpan...' : 'Simpan Anggota' }}
-                  </UiButton>
-                </div>
-              </form>
-            </DialogPanel>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <UiLabel for="member-status-select">Status</UiLabel>
+              <UiSelect
+                id="member-status-select"
+                :model-value="form.status"
+                :options="statusOptions"
+                @update:model-value="(v) => (form.status = v as MemberStatus)"
+              />
+            </div>
+            <div>
+              <UiLabel for="member-order">Urutan</UiLabel>
+              <UiInput
+                id="member-order"
+                :model-value="form.display_order"
+                type="number"
+                min="1"
+                @update:model-value="(v) => (form.display_order = Number(v) || 100)"
+              />
+            </div>
           </div>
         </div>
-      </Dialog>
-    </TransitionRoot>
+
+        <div class="flex items-center justify-between gap-4 rounded-md bg-dark/50 border border-white/10 px-4 py-3">
+          <div>
+            <p class="text-xs font-medium text-cream">Tampilkan di High Command (Beranda)</p>
+            <p class="text-[11px] text-white/45">4 anggota High Command urutan teratas tampil di halaman utama.</p>
+          </div>
+          <UiSwitch v-model="form.is_high_command" />
+        </div>
+
+        <ImageInput id="member-avatar-input" v-model="form.avatar_url" label="Foto Karakter IC" />
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <UiLabel class="mb-0">Keterangan / Biografi IC (Markdown)</UiLabel>
+            <button
+              type="button"
+              class="text-[11px] uppercase tracking-wider text-gold hover:underline cursor-pointer"
+              @click="showBioPreview = !showBioPreview"
+            >
+              {{ showBioPreview ? 'Mode Edit' : 'Preview Typography' }}
+            </button>
+          </div>
+
+          <UiTextarea
+            v-if="!showBioPreview"
+            v-model="form.bio"
+            rows="5"
+            placeholder="Tulis biografi IC dengan Markdown (**bold**, *italic*, ### heading, > quote, - list)..."
+            class="font-mono text-xs"
+          />
+          <div
+            v-else
+            class="rounded-md bg-dark border border-white/15 p-4 max-h-60 overflow-y-auto prose prose-sm prose-invert prose-cartel max-w-none"
+            v-html="bioPreviewHtml"
+          />
+        </div>
+
+        <div class="flex justify-end gap-3 pt-4 border-t border-white/10">
+          <UiButton variant="outline" @click="editorOpen = false">Batal</UiButton>
+          <UiButton type="submit" :disabled="saving">
+            {{ saving ? 'Menyimpan...' : 'Simpan Anggota' }}
+          </UiButton>
+        </div>
+      </form>
+    </UiDialog>
 
     <!-- Delete Confirmation Dialog -->
-    <TransitionRoot appear :show="Boolean(deleteTarget)" as="template">
-      <Dialog as="div" class="relative z-50" @close="deleteTarget = null">
-        <div class="fixed inset-0 bg-black/80 backdrop-blur-sm" aria-hidden="true" />
-        <div class="fixed inset-0 overflow-y-auto p-4">
-          <div class="flex min-h-full items-center justify-center">
-            <DialogPanel class="w-full max-w-md rounded-lg bg-surface border border-red-500/40 p-6 shadow-2xl">
-              <DialogTitle as="h3" class="font-heading text-2xl uppercase text-red-400">
-                Konfirmasi Hapus
-              </DialogTitle>
-              <p class="text-sm text-white/75 mt-2">
-                Yakin ingin menghapus anggota <strong>{{ deleteTarget?.ic_name }}</strong> secara permanen?
-              </p>
-              <div class="flex justify-end gap-3 mt-6">
-                <UiButton variant="outline" @click="deleteTarget = null">Batal</UiButton>
-                <UiButton variant="destructive" @click="confirmDelete">Hapus</UiButton>
-              </div>
-            </DialogPanel>
-          </div>
-        </div>
-      </Dialog>
-    </TransitionRoot>
+    <UiDialog
+      :open="Boolean(deleteTarget)"
+      title="Konfirmasi Hapus"
+      title-class="text-red-400"
+      max-width-class="max-w-md"
+      panel-class="border-red-500/40"
+      @update:open="(v) => { if (!v) deleteTarget = null; }"
+    >
+      <p class="text-sm text-white/75">
+        Yakin ingin menghapus anggota <strong>{{ deleteTarget?.ic_name }}</strong> secara permanen?
+      </p>
+      <div class="flex justify-end gap-3 mt-6">
+        <UiButton variant="outline" @click="deleteTarget = null">Batal</UiButton>
+        <UiButton variant="destructive" @click="confirmDelete">Hapus</UiButton>
+      </div>
+    </UiDialog>
   </div>
 </template>

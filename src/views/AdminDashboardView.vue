@@ -1,45 +1,46 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { useSeoMeta } from '@unhead/vue';
 import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessui/vue';
 import { ExternalLink, FileEdit, Globe, Layers, LogOut, Menu, Users, X } from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/authStore';
 import { useSiteStore } from '@/stores/siteStore';
 import { useToastStore } from '@/stores/toastStore';
-import ContentEditorTab from '@/components/admin/ContentEditorTab.vue';
-import MembersCrudTab from '@/components/admin/MembersCrudTab.vue';
-import DivisionsRanksCrudTab from '@/components/admin/DivisionsRanksCrudTab.vue';
-import SeoSettingsTab from '@/components/admin/SeoSettingsTab.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 
+const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 const siteStore = useSiteStore();
 const toast = useToastStore();
 
 useSeoMeta({
-  title: 'Admin Dashboard — Los Siniestros',
+  title: () =>
+    route.meta.title ? `${String(route.meta.title)} — Admin Los Siniestros` : 'Admin Dashboard — Los Siniestros',
   robots: 'noindex, nofollow',
 });
 
-type AdminTab = 'content' | 'members' | 'org' | 'seo';
-
-const activeTab = ref<AdminTab>('content');
 const sidebarOpen = ref(false);
-const membersTabRef = ref<InstanceType<typeof MembersCrudTab> | null>(null);
 
 const navItems = [
-  { id: 'content', label: 'Konten & Gambar', icon: FileEdit },
-  { id: 'members', label: 'Manajemen Anggota', icon: Users },
-  { id: 'org', label: 'Divisi & Jabatan', icon: Layers },
-  { id: 'seo', label: 'SEO & Open Graph', icon: Globe },
+  { to: '/admin/content', label: 'Konten & Gambar', icon: FileEdit },
+  { to: '/admin/members', label: 'Manajemen Anggota', icon: Users },
+  { to: '/admin/organization', label: 'Divisi & Jabatan', icon: Layers },
+  { to: '/admin/seo', label: 'SEO & Open Graph', icon: Globe },
 ] as const;
 
-function selectTab(tab: AdminTab) {
-  activeTab.value = tab;
-  sidebarOpen.value = false;
-}
+const currentTitle = computed(() => {
+  const found = navItems.find((item) => route.path.startsWith(item.to));
+  return found?.label ?? 'Admin Dashboard';
+});
+
+watch(
+  () => route.fullPath,
+  () => {
+    sidebarOpen.value = false;
+  }
+);
 
 async function handleLogout() {
   sidebarOpen.value = false;
@@ -70,21 +71,16 @@ onMounted(() => {
       </div>
 
       <nav aria-label="Admin Navigation" class="flex-1 p-3 space-y-1">
-        <button
+        <RouterLink
           v-for="item in navItems"
-          :key="item.id"
-          type="button"
-          :class="[
-            'w-full flex items-center gap-3 rounded-md px-3.5 py-2.5 text-xs font-medium tracking-wider uppercase transition cursor-pointer',
-            activeTab === item.id
-              ? 'bg-gold text-dark font-bold'
-              : 'text-white/65 hover:bg-white/5 hover:text-cream',
-          ]"
-          @click="selectTab(item.id)"
+          :key="item.to"
+          :to="item.to"
+          class="w-full flex items-center gap-3 rounded-md px-3.5 py-2.5 text-xs font-medium tracking-wider uppercase transition text-white/65 hover:bg-white/5 hover:text-cream"
+          active-class="!bg-gold !text-dark !font-bold"
         >
           <component :is="item.icon" class="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{{ item.label }}</span>
-        </button>
+        </RouterLink>
       </nav>
 
       <div class="p-3 border-t border-white/10 space-y-2">
@@ -96,7 +92,12 @@ onMounted(() => {
           <span>Lihat Web</span>
         </RouterLink>
 
-        <UiButton variant="outline" size="sm" class="w-full border-red-500/40 text-red-300 hover:bg-red-950/50 hover:text-red-200" @click="handleLogout">
+        <UiButton
+          variant="outline"
+          size="sm"
+          class="w-full border-red-500/40 text-red-300 hover:bg-red-950/50 hover:text-red-200"
+          @click="handleLogout"
+        >
           <LogOut class="w-3.5 h-3.5" aria-hidden="true" />
           <span>Logout</span>
         </UiButton>
@@ -106,28 +107,29 @@ onMounted(() => {
     <!-- Mobile Top Header -->
     <header class="md:hidden bg-surface border-b border-white/10 sticky top-0 z-30">
       <div class="px-4 h-16 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
           <UiButton
             variant="outline"
             size="icon"
+            class="shrink-0"
             aria-label="Buka menu sidebar admin"
             @click="sidebarOpen = true"
           >
             <Menu class="w-4 h-4" />
           </UiButton>
-          <div>
-            <h1 class="font-heading text-xl font-bold uppercase tracking-wider leading-tight">
+          <div class="min-w-0">
+            <h1 class="font-heading text-xl font-bold uppercase tracking-wider leading-tight truncate">
               ADMIN <span class="text-gold">DASHBOARD</span>
             </h1>
-            <p class="text-[10px] text-white/45 uppercase tracking-wider">
-              {{ navItems.find((i) => i.id === activeTab)?.label }}
+            <p class="text-[10px] text-white/45 uppercase tracking-wider truncate">
+              {{ currentTitle }}
             </p>
           </div>
         </div>
 
         <RouterLink
           to="/"
-          class="inline-flex items-center gap-1.5 rounded-md border border-white/15 px-3 py-1.5 text-[10px] uppercase tracking-wider text-white/75 hover:border-gold hover:text-gold"
+          class="inline-flex items-center gap-1.5 rounded-md border border-white/15 px-3 py-1.5 text-[10px] uppercase tracking-wider text-white/75 hover:border-gold hover:text-gold shrink-0"
         >
           <ExternalLink class="w-3 h-3" aria-hidden="true" />
           <span>Web</span>
@@ -172,21 +174,16 @@ onMounted(() => {
               </div>
 
               <nav aria-label="Mobile Admin Navigation" class="flex-1 p-3 space-y-1.5">
-                <button
+                <RouterLink
                   v-for="item in navItems"
-                  :key="item.id"
-                  type="button"
-                  :class="[
-                    'w-full flex items-center gap-3 rounded-md px-3.5 py-3 text-xs font-medium tracking-wider uppercase transition cursor-pointer',
-                    activeTab === item.id
-                      ? 'bg-gold text-dark font-bold'
-                      : 'text-white/75 hover:bg-white/5 hover:text-cream',
-                  ]"
-                  @click="selectTab(item.id)"
+                  :key="item.to"
+                  :to="item.to"
+                  class="w-full flex items-center gap-3 rounded-md px-3.5 py-3 text-xs font-medium tracking-wider uppercase transition text-white/75 hover:bg-white/5 hover:text-cream"
+                  active-class="!bg-gold !text-dark !font-bold"
                 >
                   <component :is="item.icon" class="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{{ item.label }}</span>
-                </button>
+                </RouterLink>
               </nav>
 
               <div class="p-4 border-t border-white/10 space-y-2.5">
@@ -208,13 +205,13 @@ onMounted(() => {
       </Dialog>
     </TransitionRoot>
 
-    <!-- Main Content Area -->
+    <!-- Main Content Area (Nested SPA Route View) -->
     <main class="flex-1 md:pl-64 min-w-0">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
         <div class="hidden md:flex items-center justify-between border-b border-white/10 pb-4">
           <div>
             <h1 class="font-heading text-3xl font-bold uppercase tracking-wide">
-              {{ navItems.find((i) => i.id === activeTab)?.label }}
+              {{ currentTitle }}
             </h1>
             <p class="text-xs text-white/45 mt-0.5">
               Perubahan tersimpan langsung ke database dan tampil secara dinamis di website.
@@ -222,13 +219,7 @@ onMounted(() => {
           </div>
         </div>
 
-        <ContentEditorTab v-show="activeTab === 'content'" />
-        <MembersCrudTab v-show="activeTab === 'members'" ref="membersTabRef" />
-        <DivisionsRanksCrudTab
-          v-show="activeTab === 'org'"
-          @updated="membersTabRef?.reload()"
-        />
-        <SeoSettingsTab v-show="activeTab === 'seo'" />
+        <RouterView />
       </div>
     </main>
   </div>

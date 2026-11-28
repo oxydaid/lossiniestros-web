@@ -22,9 +22,39 @@ const router = createRouter({
     },
     {
       path: '/admin',
-      name: 'admin',
       component: () => import('@/views/AdminDashboardView.vue'),
       meta: { requiresAuth: true },
+      children: [
+        {
+          path: '',
+          name: 'admin',
+          redirect: '/admin/content',
+        },
+        {
+          path: 'content',
+          name: 'admin-content',
+          component: () => import('@/components/admin/ContentEditorTab.vue'),
+          meta: { title: 'Konten & Gambar' },
+        },
+        {
+          path: 'members',
+          name: 'admin-members',
+          component: () => import('@/components/admin/MembersCrudTab.vue'),
+          meta: { title: 'Manajemen Anggota' },
+        },
+        {
+          path: 'organization',
+          name: 'admin-organization',
+          component: () => import('@/components/admin/DivisionsRanksCrudTab.vue'),
+          meta: { title: 'Divisi & Jabatan' },
+        },
+        {
+          path: 'seo',
+          name: 'admin-seo',
+          component: () => import('@/components/admin/SeoSettingsTab.vue'),
+          meta: { title: 'SEO & Open Graph' },
+        },
+      ],
     },
     {
       path: '/:pathMatch(.*)*',
@@ -45,7 +75,7 @@ const router = createRouter({
 });
 
 router.beforeEach(async (to) => {
-  if (to.meta.requiresAuth) {
+  if (to.matched.some((record) => record.meta.requiresAuth)) {
     const auth = useAuthStore();
     const ok = await auth.checkSession();
     if (!ok) {
