@@ -1,4 +1,11 @@
-import type { Member, MemberPayload, PaginatedMembers, SiteContent } from '@/types/content';
+import type {
+  DivisionItem,
+  Member,
+  MemberPayload,
+  PaginatedMembers,
+  RankItem,
+  SiteContent,
+} from '@/types/content';
 import { prepareImageForUpload } from '@/utils/imageCompress';
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
@@ -71,6 +78,46 @@ export const api = {
       method: 'DELETE',
     });
   },
+  getDivisions(): Promise<{ items: DivisionItem[] }> {
+    return request<{ items: DivisionItem[] }>('/api/divisions');
+  },
+  createDivision(payload: Omit<DivisionItem, 'id'>): Promise<DivisionItem> {
+    return request<DivisionItem>('/api/divisions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  updateDivision(id: number, payload: Omit<DivisionItem, 'id'>): Promise<DivisionItem> {
+    return request<DivisionItem>(`/api/divisions/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+  deleteDivision(id: number): Promise<{ deleted: boolean; id: number }> {
+    return request<{ deleted: boolean; id: number }>(`/api/divisions/${id}`, {
+      method: 'DELETE',
+    });
+  },
+  getRanks(): Promise<{ items: RankItem[] }> {
+    return request<{ items: RankItem[] }>('/api/ranks');
+  },
+  createRank(payload: Omit<RankItem, 'id'>): Promise<RankItem> {
+    return request<RankItem>('/api/ranks', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  updateRank(id: number, payload: Omit<RankItem, 'id'>): Promise<RankItem> {
+    return request<RankItem>(`/api/ranks/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+  deleteRank(id: number): Promise<{ deleted: boolean; id: number }> {
+    return request<{ deleted: boolean; id: number }>(`/api/ranks/${id}`, {
+      method: 'DELETE',
+    });
+  },
   async uploadImage(
     file: File,
     previousUrl?: string
@@ -86,6 +133,12 @@ export const api = {
       }),
     });
     return { ...res, compressedBytes: prepared.compressedBytes };
+  },
+  deleteUploadedImage(url: string): Promise<{ deleted: boolean }> {
+    return request<{ deleted: boolean }>('/api/upload', {
+      method: 'DELETE',
+      body: JSON.stringify({ url }),
+    });
   },
   getSession(): Promise<SessionInfo> {
     return request<SessionInfo>('/api/auth/session');

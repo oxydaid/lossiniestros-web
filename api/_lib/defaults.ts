@@ -1,4 +1,4 @@
-import type { Member, SiteContent } from '../../src/types/content.js';
+import type { DivisionItem, Member, RankItem, SiteContent } from '../../src/types/content.js';
 
 export const DEFAULT_SITE_CONTENT: SiteContent = {
   brand: {
@@ -263,4 +263,24 @@ export const DEFAULT_MEMBERS: Member[] = [
     display_order: 10,
     status: 'Active',
   },
+];
+
+export const DEFAULT_DIVISIONS: DivisionItem[] = [
+  { id: 1, name: 'High Command', description: 'Pimpinan puncak pengambil keputusan strategis organisasi.', display_order: 1 },
+  { id: 2, name: 'Finance & Logistics', description: 'Pengelolaan modal, properti, ekspor-impor, dan jalur logistik.', display_order: 2 },
+  { id: 3, name: 'Tactical Operations', description: 'Operasi lapangan, konvoi, dan pengawalan komoditas.', display_order: 3 },
+  { id: 4, name: 'Recruitment & Intelligence', description: 'Perekrutan anggota baru serta pengumpulan intelijen kota.', display_order: 4 },
+  { id: 5, name: 'Security', description: 'Pengamanan perimeter mansion dan ketertiban internal.', display_order: 5 },
+];
+
+export const DEFAULT_RANKS: RankItem[] = [
+  { id: 1, name: 'El Patrón', hierarchy_level: 1, description: 'Otoritas tertinggi organisasi.' },
+  { id: 2, name: 'El Contador', hierarchy_level: 2, description: 'Penjaga imperium finansial dan logistik.' },
+  { id: 3, name: 'El Capitán', hierarchy_level: 3, description: 'Komandan taktis lapangan dan disiplin internal.' },
+  { id: 4, name: 'El Reclutador', hierarchy_level: 4, description: 'Penjaga gerbang rekrutmen dan intelijen.' },
+  { id: 5, name: 'Sicario', hierarchy_level: 5, description: 'Eksekutor taktis dan pengawal operasi berisiko tinggi.' },
+  { id: 6, name: 'Operador Logístico', hierarchy_level: 6, description: 'Koordinator armada dan gudang transit.' },
+  { id: 7, name: 'Soldado', hierarchy_level: 7, description: 'Personel tempur dan pengamanan wilayah.' },
+  { id: 8, name: 'Informante', hierarchy_level: 8, description: 'Pengumpul informasi pasar dan pergerakan rival.' },
+  { id: 9, name: 'Asociado', hierarchy_level: 9, description: 'Rekan baru dalam masa orientasi dan evaluasi.' },
 ];

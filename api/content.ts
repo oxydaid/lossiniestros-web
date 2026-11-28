@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireAdmin } from './_lib/auth.js';
 import { getSiteContent, updateSiteContent } from './_lib/db.js';
+import { collectSiteImageUrls, deleteManagedImage } from './_lib/storage.js';
 import type { SiteContent } from '../src/types/content.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -23,7 +24,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!body || typeof body !== 'object') {
         return res.status(400).json({ error: 'Invalid content payload' });
       }
+
+      const previousContent = await getSiteContent();
+      const prevUrls = collectSiteImageUrls(previousContent);
+
       const updated = await updateSiteContent(body);
+      const nextUrls = collectSiteImageUrls(updated);
+
+      // Remove orphaned managed images (Vercel Blob / Docker volume) that are no longer referenced
+      const orphaned = Array.from(prevUrls).filter((u) => !nextUrls.has(u));
+      if (orphaned.length > 0) {
+        await Promise.all(orphaned.map((u) => deleteManagedImage(u)));
+      }
+
       res.setHeader('Cache-Control', 'no-store');
       return res.status(200).json(updated);
     } catch (err) {

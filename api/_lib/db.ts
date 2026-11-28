@@ -2,13 +2,25 @@ import { neon } from '@neondatabase/serverless';
 import { Pool } from 'pg';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { DEFAULT_MEMBERS, DEFAULT_SITE_CONTENT } from './defaults.js';
-import type { Member, MemberPayload, MemberStatus, PaginatedMembers, SiteContent } from '../../src/types/content.js';
+import { DEFAULT_DIVISIONS, DEFAULT_MEMBERS, DEFAULT_RANKS, DEFAULT_SITE_CONTENT } from './defaults.js';
+import type {
+  DivisionItem,
+  Member,
+  MemberPayload,
+  MemberStatus,
+  PaginatedMembers,
+  RankItem,
+  SiteContent,
+} from '../../src/types/content.js';
 
 interface LocalDbShape {
   siteContent: SiteContent;
   members: Member[];
+  divisions?: DivisionItem[];
+  ranks?: RankItem[];
   nextId: number;
+  nextDivisionId?: number;
+  nextRankId?: number;
 }
 
 type SqlTag = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Record<string, unknown>[]>;
@@ -64,12 +76,29 @@ export function getDatabaseMode(): string {
 async function readLocalDb(): Promise<LocalDbShape> {
   try {
     const raw = await fs.readFile(LOCAL_DB_PATH, 'utf8');
-    return JSON.parse(raw) as LocalDbShape;
+    const parsed = JSON.parse(raw) as LocalDbShape;
+    let dirty = false;
+    if (!Array.isArray(parsed.divisions)) {
+      parsed.divisions = structuredClone(DEFAULT_DIVISIONS);
+      parsed.nextDivisionId = DEFAULT_DIVISIONS.length + 1;
+      dirty = true;
+    }
+    if (!Array.isArray(parsed.ranks)) {
+      parsed.ranks = structuredClone(DEFAULT_RANKS);
+      parsed.nextRankId = DEFAULT_RANKS.length + 1;
+      dirty = true;
+    }
+    if (dirty) await writeLocalDb(parsed);
+    return parsed;
   } catch {
     const initial: LocalDbShape = {
       siteContent: structuredClone(DEFAULT_SITE_CONTENT),
       members: structuredClone(DEFAULT_MEMBERS),
+      divisions: structuredClone(DEFAULT_DIVISIONS),
+      ranks: structuredClone(DEFAULT_RANKS),
       nextId: DEFAULT_MEMBERS.reduce((max, m) => Math.max(max, m.id), 0) + 1,
+      nextDivisionId: DEFAULT_DIVISIONS.length + 1,
+      nextRankId: DEFAULT_RANKS.length + 1,
     };
     await writeLocalDb(initial);
     return initial;
@@ -127,6 +156,50 @@ export async function ensureSchemaAndSeed(): Promise<void> {
           await sql`
             INSERT INTO members (ic_name, avatar_url, division, rank, bio, is_high_command, display_order, status)
             VALUES (${m.ic_name}, ${m.avatar_url}, ${m.division}, ${m.rank}, ${m.bio}, ${m.is_high_command}, ${m.display_order}, ${m.status})
+          `;
+        }
+      }
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS divisions (
+          id SERIAL PRIMARY KEY,
+          name TEXT NOT NULL UNIQUE,
+          description TEXT NOT NULL DEFAULT '',
+          display_order INTEGER NOT NULL DEFAULT 100,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `;
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS ranks (
+          id SERIAL PRIMARY KEY,
+          name TEXT NOT NULL UNIQUE,
+          hierarchy_level INTEGER NOT NULL DEFAULT 100,
+          description TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `;
+
+      const divCountRes = await sql`SELECT COUNT(*)::int AS count FROM divisions`;
+      if (Number(divCountRes[0]?.count ?? 0) === 0) {
+        for (const d of DEFAULT_DIVISIONS) {
+          await sql`
+            INSERT INTO divisions (name, description, display_order)
+            VALUES (${d.name}, ${d.description}, ${d.display_order})
+            ON CONFLICT (name) DO NOTHING
+          `;
+        }
+      }
+
+      const rankCountRes = await sql`SELECT COUNT(*)::int AS count FROM ranks`;
+      if (Number(rankCountRes[0]?.count ?? 0) === 0) {
+        for (const r of DEFAULT_RANKS) {
+          await sql`
+            INSERT INTO ranks (name, hierarchy_level, description)
+            VALUES (${r.name}, ${r.hierarchy_level}, ${r.description})
+            ON CONFLICT (name) DO NOTHING
           `;
         }
       }
@@ -258,7 +331,12 @@ export async function listMembers(query: MemberQuery): Promise<PaginatedMembers>
   if (!sql) {
     const db = await readLocalDb();
     const sorted = [...db.members].sort((a, b) => a.display_order - b.display_order || a.id - b.id);
-    const divisions = Array.from(new Set(sorted.map((m) => m.division).filter(Boolean))).sort();
+    const tableDivisions = [...(db.divisions ?? [])]
+      .sort((a, b) => a.display_order - b.display_order || a.id - b.id)
+      .map((d) => d.name);
+    const divisions = Array.from(
+      new Set([...tableDivisions, ...sorted.map((m) => m.division).filter(Boolean)])
+    );
 
     const filtered = sorted.filter((m) => {
       if (highCommand !== undefined && m.is_high_command !== highCommand) return false;
@@ -288,8 +366,14 @@ export async function listMembers(query: MemberQuery): Promise<PaginatedMembers>
 
   await ensureSchemaAndSeed();
 
+  const divTableRows = await sql`SELECT name FROM divisions ORDER BY display_order ASC, id ASC`;
   const allDivRows = await sql`SELECT DISTINCT division FROM members WHERE division <> '' ORDER BY division ASC`;
-  const divisions = allDivRows.map((r) => String(r.division));
+  const divisions = Array.from(
+    new Set([
+      ...divTableRows.map((r) => String(r.name)),
+      ...allDivRows.map((r) => String(r.division)),
+    ])
+  );
 
   const searchPattern = search ? `%${search}%` : '';
   const divisionFilter = division && division !== 'ALL' ? division : '';
@@ -453,4 +537,230 @@ export async function deleteMember(id: number): Promise<Member | null> {
     RETURNING id, ic_name, avatar_url, division, rank, bio, is_high_command, display_order, status, created_at, updated_at
   `;
   return rows[0] ? normalizeMemberRow(rows[0]) : null;
+}
+
+export async function listDivisions(): Promise<DivisionItem[]> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    return [...(db.divisions ?? [])].sort((a, b) => a.display_order - b.display_order || a.id - b.id);
+  }
+
+  await ensureSchemaAndSeed();
+  const rows = await sql`
+    SELECT id, name, description, display_order
+    FROM divisions
+    ORDER BY display_order ASC, id ASC
+  `;
+  return rows.map((r) => ({
+    id: Number(r.id),
+    name: String(r.name),
+    description: String(r.description ?? ''),
+    display_order: Number(r.display_order ?? 100),
+  }));
+}
+
+export async function createDivision(payload: Omit<DivisionItem, 'id'>): Promise<DivisionItem> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    const list = db.divisions ?? [];
+    if (list.some((d) => d.name.toLowerCase() === payload.name.toLowerCase())) {
+      throw new Error('Nama divisi sudah ada.');
+    }
+    const created: DivisionItem = {
+      id: (db.nextDivisionId = (db.nextDivisionId ?? list.length + 1) + 1) - 1,
+      name: payload.name,
+      description: payload.description,
+      display_order: payload.display_order,
+    };
+    db.divisions = [...list, created];
+    await writeLocalDb(db);
+    return created;
+  }
+
+  await ensureSchemaAndSeed();
+  const rows = await sql`
+    INSERT INTO divisions (name, description, display_order)
+    VALUES (${payload.name}, ${payload.description}, ${payload.display_order})
+    RETURNING id, name, description, display_order
+  `;
+  const r = rows[0];
+  return {
+    id: Number(r.id),
+    name: String(r.name),
+    description: String(r.description ?? ''),
+    display_order: Number(r.display_order ?? 100),
+  };
+}
+
+export async function updateDivision(id: number, payload: Omit<DivisionItem, 'id'>): Promise<DivisionItem | null> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    const list = db.divisions ?? [];
+    const idx = list.findIndex((d) => d.id === id);
+    if (idx === -1) return null;
+    const oldName = list[idx].name;
+    const updated: DivisionItem = { id, ...payload };
+    list[idx] = updated;
+    if (oldName !== payload.name) {
+      db.members = db.members.map((m) => (m.division === oldName ? { ...m, division: payload.name } : m));
+    }
+    await writeLocalDb(db);
+    return updated;
+  }
+
+  await ensureSchemaAndSeed();
+  const prevRows = await sql`SELECT name FROM divisions WHERE id = ${id} LIMIT 1`;
+  if (prevRows.length === 0) return null;
+  const oldName = String(prevRows[0].name);
+
+  const rows = await sql`
+    UPDATE divisions
+    SET name = ${payload.name}, description = ${payload.description}, display_order = ${payload.display_order}, updated_at = NOW()
+    WHERE id = ${id}
+    RETURNING id, name, description, display_order
+  `;
+  if (oldName !== payload.name) {
+    await sql`UPDATE members SET division = ${payload.name}, updated_at = NOW() WHERE division = ${oldName}`;
+  }
+  const r = rows[0];
+  return {
+    id: Number(r.id),
+    name: String(r.name),
+    description: String(r.description ?? ''),
+    display_order: Number(r.display_order ?? 100),
+  };
+}
+
+export async function deleteDivision(id: number): Promise<boolean> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    const list = db.divisions ?? [];
+    const idx = list.findIndex((d) => d.id === id);
+    if (idx === -1) return false;
+    list.splice(idx, 1);
+    db.divisions = list;
+    await writeLocalDb(db);
+    return true;
+  }
+
+  await ensureSchemaAndSeed();
+  const rows = await sql`DELETE FROM divisions WHERE id = ${id} RETURNING id`;
+  return rows.length > 0;
+}
+
+export async function listRanks(): Promise<RankItem[]> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    return [...(db.ranks ?? [])].sort((a, b) => a.hierarchy_level - b.hierarchy_level || a.id - b.id);
+  }
+
+  await ensureSchemaAndSeed();
+  const rows = await sql`
+    SELECT id, name, hierarchy_level, description
+    FROM ranks
+    ORDER BY hierarchy_level ASC, id ASC
+  `;
+  return rows.map((r) => ({
+    id: Number(r.id),
+    name: String(r.name),
+    hierarchy_level: Number(r.hierarchy_level ?? 100),
+    description: String(r.description ?? ''),
+  }));
+}
+
+export async function createRank(payload: Omit<RankItem, 'id'>): Promise<RankItem> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    const list = db.ranks ?? [];
+    if (list.some((r) => r.name.toLowerCase() === payload.name.toLowerCase())) {
+      throw new Error('Nama jabatan sudah ada.');
+    }
+    const created: RankItem = {
+      id: (db.nextRankId = (db.nextRankId ?? list.length + 1) + 1) - 1,
+      name: payload.name,
+      hierarchy_level: payload.hierarchy_level,
+      description: payload.description,
+    };
+    db.ranks = [...list, created];
+    await writeLocalDb(db);
+    return created;
+  }
+
+  await ensureSchemaAndSeed();
+  const rows = await sql`
+    INSERT INTO ranks (name, hierarchy_level, description)
+    VALUES (${payload.name}, ${payload.hierarchy_level}, ${payload.description})
+    RETURNING id, name, hierarchy_level, description
+  `;
+  const r = rows[0];
+  return {
+    id: Number(r.id),
+    name: String(r.name),
+    hierarchy_level: Number(r.hierarchy_level ?? 100),
+    description: String(r.description ?? ''),
+  };
+}
+
+export async function updateRank(id: number, payload: Omit<RankItem, 'id'>): Promise<RankItem | null> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    const list = db.ranks ?? [];
+    const idx = list.findIndex((r) => r.id === id);
+    if (idx === -1) return null;
+    const oldName = list[idx].name;
+    const updated: RankItem = { id, ...payload };
+    list[idx] = updated;
+    if (oldName !== payload.name) {
+      db.members = db.members.map((m) => (m.rank === oldName ? { ...m, rank: payload.name } : m));
+    }
+    await writeLocalDb(db);
+    return updated;
+  }
+
+  await ensureSchemaAndSeed();
+  const prevRows = await sql`SELECT name FROM ranks WHERE id = ${id} LIMIT 1`;
+  if (prevRows.length === 0) return null;
+  const oldName = String(prevRows[0].name);
+
+  const rows = await sql`
+    UPDATE ranks
+    SET name = ${payload.name}, hierarchy_level = ${payload.hierarchy_level}, description = ${payload.description}, updated_at = NOW()
+    WHERE id = ${id}
+    RETURNING id, name, hierarchy_level, description
+  `;
+  if (oldName !== payload.name) {
+    await sql`UPDATE members SET rank = ${payload.name}, updated_at = NOW() WHERE rank = ${oldName}`;
+  }
+  const r = rows[0];
+  return {
+    id: Number(r.id),
+    name: String(r.name),
+    hierarchy_level: Number(r.hierarchy_level ?? 100),
+    description: String(r.description ?? ''),
+  };
+}
+
+export async function deleteRank(id: number): Promise<boolean> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    const list = db.ranks ?? [];
+    const idx = list.findIndex((r) => r.id === id);
+    if (idx === -1) return false;
+    list.splice(idx, 1);
+    db.ranks = list;
+    await writeLocalDb(db);
+    return true;
+  }
+
+  await ensureSchemaAndSeed();
+  const rows = await sql`DELETE FROM ranks WHERE id = ${id} RETURNING id`;
+  return rows.length > 0;
 }

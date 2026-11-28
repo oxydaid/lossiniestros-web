@@ -12,6 +12,10 @@ import sessionHandler from './api/auth/session';
 import contentHandler from './api/content';
 import membersIndexHandler from './api/members/index';
 import memberIdHandler from './api/members/[id]';
+import divisionsIndexHandler from './api/divisions/index';
+import divisionIdHandler from './api/divisions/[id]';
+import ranksIndexHandler from './api/ranks/index';
+import rankIdHandler from './api/ranks/[id]';
 import uploadHandler from './api/upload';
 import { closeDatabase } from './api/_lib/db';
 
@@ -111,12 +115,22 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, pa
   else if (pathname === '/api/auth/session') handler = sessionHandler;
   else if (pathname === '/api/content') handler = contentHandler;
   else if (pathname === '/api/members') handler = membersIndexHandler;
+  else if (pathname === '/api/divisions') handler = divisionsIndexHandler;
+  else if (pathname === '/api/ranks') handler = ranksIndexHandler;
   else if (pathname === '/api/upload') handler = uploadHandler;
   else {
-    const match = pathname.match(/^\/api\/members\/([^/]+)$/);
-    if (match) {
-      query.id = decodeURIComponent(match[1]);
+    const memberMatch = pathname.match(/^\/api\/members\/([^/]+)$/);
+    const divisionMatch = pathname.match(/^\/api\/divisions\/([^/]+)$/);
+    const rankMatch = pathname.match(/^\/api\/ranks\/([^/]+)$/);
+    if (memberMatch) {
+      query.id = decodeURIComponent(memberMatch[1]);
       handler = memberIdHandler;
+    } else if (divisionMatch) {
+      query.id = decodeURIComponent(divisionMatch[1]);
+      handler = divisionIdHandler;
+    } else if (rankMatch) {
+      query.id = decodeURIComponent(rankMatch[1]);
+      handler = rankIdHandler;
     }
   }
 

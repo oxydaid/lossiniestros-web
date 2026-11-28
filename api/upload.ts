@@ -1,31 +1,29 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { del, put } from '@vercel/blob';
+import { put } from '@vercel/blob';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { requireAdmin } from './_lib/auth.js';
+import { deleteManagedImage } from './_lib/storage.js';
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif']);
 const MAX_BYTES = 4 * 1024 * 1024; // 4 MB
 
-function isVercelBlobUrl(url: string): boolean {
-  return url.includes('.public.blob.vercel-storage.com') || url.includes('.blob.vercel-storage.com');
-}
-
-async function safeDeletePreviousDiskUpload(previousUrl: string | undefined, uploadDir: string) {
-  if (!previousUrl || !previousUrl.startsWith('/uploads/')) return;
-  const targetName = path.basename(previousUrl);
-  if (!targetName) return;
-  try {
-    await fs.unlink(path.join(uploadDir, targetName));
-  } catch {
-    // Ignore missing previous file
-  }
-}
-
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.method === 'DELETE') {
+    if (!(await requireAdmin(req, res))) return;
+    const body = (req.body ?? {}) as { url?: string };
+    const url = String(body.url ?? '').trim();
+    if (!url) {
+      return res.status(400).json({ error: 'URL gambar wajib diisi.' });
+    }
+    const deleted = await deleteManagedImage(url);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json({ deleted });
+  }
+
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
+    res.setHeader('Allow', 'POST, DELETE');
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
@@ -70,12 +68,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         addRandomSuffix: true,
       });
 
-      if (body.previousUrl && isVercelBlobUrl(body.previousUrl)) {
-        try {
-          await del(body.previousUrl);
-        } catch (err) {
-          console.warn('[blob-cleanup-warning]', err);
-        }
+      if (body.previousUrl) {
+        await deleteManagedImage(body.previousUrl);
       }
 
       return res.status(200).json({ url: blob.url, storage: 'vercel-blob' });
@@ -86,7 +80,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       await fs.mkdir(uploadDir, { recursive: true });
       const uniqueName = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}-${safeName}`;
       await fs.writeFile(path.join(uploadDir, uniqueName), buffer);
-      await safeDeletePreviousDiskUpload(body.previousUrl, uploadDir);
+      if (body.previousUrl) {
+        await deleteManagedImage(body.previousUrl);
+      }
       return res.status(200).json({ url: `/uploads/${uniqueName}`, storage: 'docker-volume' });
     }
 

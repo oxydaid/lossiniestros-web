@@ -25,6 +25,20 @@ export interface MemberPayload {
   status: MemberStatus;
 }
 
+export interface DivisionItem {
+  id: number;
+  name: string;
+  description: string;
+  display_order: number;
+}
+
+export interface RankItem {
+  id: number;
+  name: string;
+  hierarchy_level: number;
+  description: string;
+}
+
 export interface PaginatedMembers {
   items: Member[];
   total: number;

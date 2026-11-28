@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { Link2, Loader2, Upload } from 'lucide-vue-next';
+import { Link2, Loader2, Trash2, Upload } from 'lucide-vue-next';
 import { api } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
+import UiButton from '@/components/ui/UiButton.vue';
+import UiInput from '@/components/ui/UiInput.vue';
+import UiLabel from '@/components/ui/UiLabel.vue';
 
 const props = defineProps<{
   modelValue: string;
@@ -17,6 +20,7 @@ const emit = defineEmits<{
 const toast = useToastStore();
 const mode = ref<'upload' | 'url'>('upload');
 const uploading = ref(false);
+const deleting = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
 
 async function handleFileChange(event: Event) {
@@ -43,20 +47,40 @@ async function handleFileChange(event: Event) {
     input.value = '';
   }
 }
+
+async function handleClearImage() {
+  const currentUrl = props.modelValue;
+  if (!currentUrl) return;
+  deleting.value = true;
+  try {
+    if (
+      currentUrl.includes('.blob.vercel-storage.com') ||
+      currentUrl.startsWith('/uploads/')
+    ) {
+      await api.deleteUploadedImage(currentUrl);
+    }
+    emit('update:modelValue', '');
+    toast.success('Gambar dihapus dari field dan storage.');
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : 'Gagal menghapus gambar.');
+  } finally {
+    deleting.value = false;
+  }
+}
 </script>
 
 <template>
   <div class="space-y-2.5">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <label :for="id" class="block text-[10px] tracking-[.2em] uppercase text-white/65">
+      <UiLabel :for="id" class="mb-0">
         {{ label }}
-      </label>
+      </UiLabel>
 
-      <div class="inline-flex border border-white/15 bg-dark text-[10px] uppercase tracking-wider">
+      <div class="inline-flex rounded-md border border-white/15 bg-dark p-0.5 text-[10px] uppercase tracking-wider">
         <button
           type="button"
           :class="[
-            'px-2.5 py-1 flex items-center gap-1 cursor-pointer transition',
+            'rounded-sm px-2.5 py-1 flex items-center gap-1 cursor-pointer transition',
             mode === 'upload' ? 'bg-gold text-dark font-bold' : 'text-white/60 hover:text-cream',
           ]"
           @click="mode = 'upload'"
@@ -67,7 +91,7 @@ async function handleFileChange(event: Event) {
         <button
           type="button"
           :class="[
-            'px-2.5 py-1 flex items-center gap-1 cursor-pointer transition',
+            'rounded-sm px-2.5 py-1 flex items-center gap-1 cursor-pointer transition',
             mode === 'url' ? 'bg-gold text-dark font-bold' : 'text-white/60 hover:text-cream',
           ]"
           @click="mode = 'url'"
@@ -79,13 +103,14 @@ async function handleFileChange(event: Event) {
     </div>
 
     <div class="flex items-start gap-3">
-      <div class="w-20 h-20 bg-dark border border-white/10 shrink-0 overflow-hidden">
+      <div class="w-20 h-20 rounded-md bg-dark border border-white/10 shrink-0 overflow-hidden flex items-center justify-center">
         <img
           v-if="modelValue"
           :src="modelValue"
           :alt="label"
           class="w-full h-full object-cover"
         />
+        <span v-else class="text-[9px] uppercase text-white/30">Kosong</span>
       </div>
 
       <div class="flex-1 min-w-0">
@@ -97,31 +122,54 @@ async function handleFileChange(event: Event) {
             class="hidden"
             @change="handleFileChange"
           />
-          <button
-            type="button"
-            :disabled="uploading"
-            class="inline-flex items-center gap-2 border border-gold/60 hover:bg-gold hover:text-dark text-gold px-4 py-2.5 text-[11px] uppercase tracking-wider transition disabled:opacity-50 cursor-pointer"
-            @click="fileInput?.click()"
-          >
-            <Loader2 v-if="uploading" class="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-            <Upload v-else class="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{{ uploading ? 'Mengunggah...' : 'Pilih & Upload Gambar' }}</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <UiButton variant="outline" size="sm" :disabled="uploading || deleting" @click="fileInput?.click()">
+              <Loader2 v-if="uploading" class="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+              <Upload v-else class="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{{ uploading ? 'Mengunggah...' : 'Pilih & Upload Gambar' }}</span>
+            </UiButton>
+
+            <UiButton
+              v-if="modelValue"
+              variant="outline"
+              size="sm"
+              class="border-red-500/40 text-red-300 hover:bg-red-950/50 hover:border-red-500"
+              :disabled="uploading || deleting"
+              @click="handleClearImage"
+            >
+              <Loader2 v-if="deleting" class="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+              <Trash2 v-else class="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Hapus Gambar</span>
+            </UiButton>
+          </div>
           <p class="text-[10px] text-white/40 truncate">
-            JPG/PNG/WebP/AVIF (otomatis dikonversi ke WebP &le; 500 KB)
+            JPG/PNG/WebP/AVIF (konversi WebP &le; 500 KB, gambar lama otomatis dihapus)
           </p>
         </div>
 
-        <div v-else>
-          <input
-            :id="id"
-            :value="modelValue"
-            type="url"
-            placeholder="https://..."
-            class="w-full bg-dark border border-white/15 focus:border-gold px-3.5 py-2.5 text-xs text-cream placeholder:text-white/30"
-            @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
-          />
-          <p class="text-[10px] text-white/40 mt-1.5">
+        <div v-else class="space-y-1.5">
+          <div class="flex items-center gap-2">
+            <UiInput
+              :id="id"
+              :model-value="modelValue"
+              type="url"
+              placeholder="https://..."
+              class="h-9 text-xs"
+              @update:model-value="(v) => emit('update:modelValue', v)"
+            />
+            <UiButton
+              v-if="modelValue"
+              variant="outline"
+              size="icon"
+              class="shrink-0 border-red-500/40 text-red-300 hover:border-red-500"
+              aria-label="Hapus URL gambar"
+              :disabled="deleting"
+              @click="handleClearImage"
+            >
+              <Trash2 class="w-3.5 h-3.5" />
+            </UiButton>
+          </div>
+          <p class="text-[10px] text-white/40">
             Tempel URL gambar eksternal atau URL hasil upload Vercel Blob.
           </p>
         </div>

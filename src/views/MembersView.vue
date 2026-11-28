@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Search, Shield, Users, X } from 'lucide-vue-
 import { api } from '@/services/api';
 import { useSiteStore } from '@/stores/siteStore';
 import MemberDetailModal from '@/components/members/MemberDetailModal.vue';
+import UiSelect, { type SelectOption } from '@/components/ui/UiSelect.vue';
 import type { Member } from '@/types/content';
 
 const siteStore = useSiteStore();
@@ -84,6 +85,18 @@ function resetFilters() {
   fetchMembers();
 }
 
+const divisionOptions = computed<SelectOption[]>(() => [
+  { value: 'ALL', label: 'Semua Divisi' },
+  ...divisions.value.map((d) => ({ value: d, label: d })),
+]);
+
+const statusOptions: SelectOption[] = [
+  { value: 'ALL', label: 'Semua Status' },
+  { value: 'Active', label: 'Active' },
+  { value: 'Inactive', label: 'Inactive' },
+  { value: 'Retired', label: 'Retired' },
+];
+
 const pageNumbers = computed(() => {
   const nums: number[] = [];
   const start = Math.max(1, page.value - 2);
@@ -144,28 +157,24 @@ onMounted(fetchMembers);
 
         <div class="sm:col-span-3">
           <label for="division-filter" class="sr-only">Filter divisi</label>
-          <select
+          <UiSelect
             id="division-filter"
             v-model="selectedDivision"
-            class="w-full bg-surface border border-white/10 focus:border-gold px-4 py-3.5 text-sm text-cream transition cursor-pointer"
-          >
-            <option value="ALL">Semua Divisi</option>
-            <option v-for="div in divisions" :key="div" :value="div">{{ div }}</option>
-          </select>
+            :options="divisionOptions"
+            placeholder="Semua Divisi"
+            class="h-[50px] rounded-none bg-surface border-white/10"
+          />
         </div>
 
         <div class="sm:col-span-3">
           <label for="status-filter" class="sr-only">Filter status</label>
-          <select
+          <UiSelect
             id="status-filter"
             v-model="selectedStatus"
-            class="w-full bg-surface border border-white/10 focus:border-gold px-4 py-3.5 text-sm text-cream transition cursor-pointer"
-          >
-            <option value="ALL">Semua Status</option>
-            <option value="Active">Active</option>
-            <option value="Inactive">Inactive</option>
-            <option value="Retired">Retired</option>
-          </select>
+            :options="statusOptions"
+            placeholder="Semua Status"
+            class="h-[50px] rounded-none bg-surface border-white/10"
+          />
         </div>
       </section>
 

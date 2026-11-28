@@ -16,6 +16,8 @@ function matchApiRoute(pathname: string): RouteMatch | null {
   if (pathname === '/api/auth/session') return { file: './api/auth/session.ts', params: {} };
   if (pathname === '/api/content') return { file: './api/content.ts', params: {} };
   if (pathname === '/api/members') return { file: './api/members/index.ts', params: {} };
+  if (pathname === '/api/divisions') return { file: './api/divisions/index.ts', params: {} };
+  if (pathname === '/api/ranks') return { file: './api/ranks/index.ts', params: {} };
   if (pathname === '/api/upload') return { file: './api/upload.ts', params: {} };
 
   const memberIdMatch = pathname.match(/^\/api\/members\/([^/]+)$/);
@@ -23,6 +25,22 @@ function matchApiRoute(pathname: string): RouteMatch | null {
     return {
       file: './api/members/[id].ts',
       params: { id: decodeURIComponent(memberIdMatch[1]) },
+    };
+  }
+
+  const divisionIdMatch = pathname.match(/^\/api\/divisions\/([^/]+)$/);
+  if (divisionIdMatch) {
+    return {
+      file: './api/divisions/[id].ts',
+      params: { id: decodeURIComponent(divisionIdMatch[1]) },
+    };
+  }
+
+  const rankIdMatch = pathname.match(/^\/api\/ranks\/([^/]+)$/);
+  if (rankIdMatch) {
+    return {
+      file: './api/ranks/[id].ts',
+      params: { id: decodeURIComponent(rankIdMatch[1]) },
     };
   }
 
