@@ -2,9 +2,53 @@ export interface CompressedImageResult {
   filename: string;
   contentType: string;
   dataBase64: string;
+  originalBytes: number;
+  compressedBytes: number;
 }
 
 const MAX_DIMENSION = 1920;
+const TARGET_MAX_BYTES = 500 * 1024; // 500 KB
+
+function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) reject(new Error('Gagal mengompresi gambar.'));
+        else resolve(blob);
+      },
+      type,
+      quality
+    );
+  });
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(new Error('Gagal membaca hasil kompresi gambar.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function encodeWebp(
+  bitmap: ImageBitmap,
+  width: number,
+  height: number,
+  quality: number
+): Promise<Blob> {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D tidak tersedia.');
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, 0, 0, width, height);
+
+  return canvasToBlob(canvas, 'image/webp', quality);
+}
 
 export async function prepareImageForUpload(file: File): Promise<CompressedImageResult> {
   const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
@@ -12,51 +56,64 @@ export async function prepareImageForUpload(file: File): Promise<CompressedImage
     throw new Error('Format file harus JPG, PNG, WebP, atau AVIF.');
   }
 
-  // If <= 1.2 MB and already webp/jpeg, upload directly without re-encoding
-  if (file.size <= 1.2 * 1024 * 1024 && (file.type === 'image/webp' || file.type === 'image/jpeg')) {
-    const dataBase64 = await fileToBase64(file);
-    return { filename: file.name, contentType: file.type, dataBase64 };
-  }
+  const baseName = file.name.replace(/\.[^.]+$/, '') || 'image';
 
-  // Resize & compress via Canvas for fast page loads and staying well below Vercel's 4.5MB limit
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, MAX_DIMENSION / Math.max(bitmap.width, bitmap.height));
-    const width = Math.max(1, Math.round(bitmap.width * scale));
-    const height = Math.max(1, Math.round(bitmap.height * scale));
-
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas unavailable');
-
-    ctx.drawImage(bitmap, 0, 0, width, height);
-    bitmap.close();
-
-    const targetType = 'image/webp';
-    const dataUrl = canvas.toDataURL(targetType, 0.85);
-    const baseName = file.name.replace(/\.[^.]+$/, '') || 'image';
-
+  // Skip re-encoding if already WebP and already <= 500 KB
+  if (file.type === 'image/webp' && file.size <= TARGET_MAX_BYTES) {
+    const dataBase64 = await blobToDataUrl(file);
     return {
       filename: `${baseName}.webp`,
-      contentType: targetType,
-      dataBase64: dataUrl,
+      contentType: 'image/webp',
+      dataBase64,
+      originalBytes: file.size,
+      compressedBytes: file.size,
     };
-  } catch {
-    if (file.size > 4 * 1024 * 1024) {
-      throw new Error('Ukuran gambar melebihi batas 4 MB.');
-    }
-    const dataBase64 = await fileToBase64(file);
-    return { filename: file.name, contentType: file.type, dataBase64 };
   }
-}
 
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ''));
-    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
-    reader.readAsDataURL(file);
-  });
+  const bitmap = await createImageBitmap(file);
+  try {
+    let scale = Math.min(1, MAX_DIMENSION / Math.max(bitmap.width, bitmap.height));
+    let bestBlob: Blob | null = null;
+
+    const scaleSteps = [1, 0.78, 0.6, 0.45];
+    const qualitySteps = [0.85, 0.72, 0.58, 0.44];
+
+    for (const stepScale of scaleSteps) {
+      const effectiveScale = scale * stepScale;
+      const width = Math.max(Math.min(320, bitmap.width), Math.round(bitmap.width * effectiveScale));
+      const height = Math.max(Math.min(320, bitmap.height), Math.round(bitmap.height * effectiveScale));
+
+      for (const quality of qualitySteps) {
+        const blob = await encodeWebp(bitmap, width, height, quality);
+        if (!bestBlob || blob.size < bestBlob.size) {
+          bestBlob = blob;
+        }
+        if (blob.size <= TARGET_MAX_BYTES) {
+          const dataBase64 = await blobToDataUrl(blob);
+          return {
+            filename: `${baseName}.webp`,
+            contentType: blob.type || 'image/webp',
+            dataBase64,
+            originalBytes: file.size,
+            compressedBytes: blob.size,
+          };
+        }
+      }
+    }
+
+    if (bestBlob && bestBlob.size <= 4 * 1024 * 1024) {
+      const dataBase64 = await blobToDataUrl(bestBlob);
+      return {
+        filename: `${baseName}.webp`,
+        contentType: bestBlob.type || 'image/webp',
+        dataBase64,
+        originalBytes: file.size,
+        compressedBytes: bestBlob.size,
+      };
+    }
+
+    throw new Error('Gambar terlalu besar untuk dikompres di bawah batas upload.');
+  } finally {
+    bitmap.close();
+  }
 }

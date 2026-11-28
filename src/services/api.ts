@@ -71,15 +71,21 @@ export const api = {
       method: 'DELETE',
     });
   },
-  async uploadImage(file: File, previousUrl?: string): Promise<{ url: string; storage: string }> {
+  async uploadImage(
+    file: File,
+    previousUrl?: string
+  ): Promise<{ url: string; storage: string; compressedBytes: number }> {
     const prepared = await prepareImageForUpload(file);
-    return request<{ url: string; storage: string }>('/api/upload', {
+    const res = await request<{ url: string; storage: string }>('/api/upload', {
       method: 'POST',
       body: JSON.stringify({
-        ...prepared,
+        filename: prepared.filename,
+        contentType: prepared.contentType,
+        dataBase64: prepared.dataBase64,
         previousUrl,
       }),
     });
+    return { ...res, compressedBytes: prepared.compressedBytes };
   },
   getSession(): Promise<SessionInfo> {
     return request<SessionInfo>('/api/auth/session');

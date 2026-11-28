@@ -28,12 +28,13 @@ async function handleFileChange(event: Event) {
   try {
     const res = await api.uploadImage(file, props.modelValue);
     emit('update:modelValue', res.url);
+    const kb = Math.max(1, Math.round(res.compressedBytes / 1024));
     toast.success(
       res.storage === 'vercel-blob'
-        ? 'Gambar diunggah ke Vercel Blob Storage.'
+        ? `Gambar diunggah ke Vercel Blob (${kb} KB WebP).`
         : res.storage === 'docker-volume'
-          ? 'Gambar diunggah ke storage server.'
-          : 'Gambar berhasil diproses (mode lokal).'
+          ? `Gambar diunggah ke storage server (${kb} KB WebP).`
+          : `Gambar berhasil diproses (${kb} KB WebP, mode lokal).`
     );
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Gagal mengunggah gambar.');
@@ -107,7 +108,7 @@ async function handleFileChange(event: Event) {
             <span>{{ uploading ? 'Mengunggah...' : 'Pilih & Upload Gambar' }}</span>
           </button>
           <p class="text-[10px] text-white/40 truncate">
-            JPG/PNG/WebP/AVIF (otomatis dikompres ke WebP, maks 4 MB)
+            JPG/PNG/WebP/AVIF (otomatis dikonversi ke WebP &le; 500 KB)
           </p>
         </div>
 
