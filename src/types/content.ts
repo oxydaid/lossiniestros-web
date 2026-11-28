@@ -1,0 +1,147 @@
+export type MemberStatus = 'Active' | 'Inactive' | 'Retired';
+
+export interface Member {
+  id: number;
+  ic_name: string;
+  avatar_url: string;
+  division: string;
+  rank: string;
+  bio: string;
+  is_high_command: boolean;
+  display_order: number;
+  status: MemberStatus;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface MemberPayload {
+  ic_name: string;
+  avatar_url: string;
+  division: string;
+  rank: string;
+  bio: string;
+  is_high_command: boolean;
+  display_order: number;
+  status: MemberStatus;
+}
+
+export interface PaginatedMembers {
+  items: Member[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  divisions: string[];
+}
+
+export interface IdentityStat {
+  label: string;
+  value: string;
+  accent: boolean;
+}
+
+export interface SiteContent {
+  brand: {
+    shortName: string;
+    name: string;
+    tagline: string;
+    logoUrl: string;
+    navJoinText: string;
+  };
+  hero: {
+    eyebrow: string;
+    titleTop: string;
+    titleAccent: string;
+    subtitle: string;
+    primaryBtnText: string;
+    primaryBtnHref: string;
+    secondaryBtnText: string;
+    bottomMotif: string;
+    codeLabel: string;
+    bgImageUrl: string;
+    characterImageUrl: string;
+  };
+  identity: {
+    eyebrow: string;
+    titleLine1: string;
+    titleLine2: string;
+    titleAccent: string;
+    paragraph1: string;
+    paragraph2: string;
+    stats: IdentityStat[];
+  };
+  story: {
+    eyebrow: string;
+    titlePrefix: string;
+    titleAccent: string;
+    subtitle: string;
+    chapter1: {
+      number: string;
+      badge: string;
+      eyebrow: string;
+      titleTop: string;
+      titleAccent: string;
+      paragraphs: string[];
+      imageUrl: string;
+    };
+    chapter2: {
+      number: string;
+      badge: string;
+      eyebrow: string;
+      titleTop: string;
+      titleAccent: string;
+      paragraphs: string[];
+      imageUrl: string;
+    };
+    chapter3: {
+      eyebrow: string;
+      titleTop: string;
+      titleAccent: string;
+      paragraphs: string[];
+      quote: string;
+    };
+  };
+  command: {
+    eyebrow: string;
+    titlePrefix: string;
+    titleAccent: string;
+    subtitle: string;
+    viewAllBtnText: string;
+    footnote: string;
+  };
+  territory: {
+    eyebrow: string;
+    titleTop: string;
+    titleAccent: string;
+    description: string;
+    badgeText: string;
+    watermark: string;
+    bgImageUrl: string;
+  };
+  recruitment: {
+    eyebrow: string;
+    titleTop: string;
+    titleAccent: string;
+    description: string;
+    ctaText: string;
+    helperText: string;
+  };
+  joinModal: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    requirementsTitle: string;
+    requirements: string[];
+    discordLabel: string;
+    discordUrl: string;
+    whatsappLabel: string;
+    whatsappUrl: string;
+  };
+  footer: {
+    copyright: string;
+    subtext: string;
+    motto: string;
+    discordLabel: string;
+    discordUrl: string;
+  };
+}

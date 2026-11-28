@@ -1,0 +1,98 @@
+import type { Member, MemberPayload, PaginatedMembers, SiteContent } from '@/types/content';
+import { prepareImageForUpload } from '@/utils/imageCompress';
+
+async function request<T>(url: string, options?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options?.headers ?? {}),
+    },
+    ...options,
+  });
+
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+export interface SessionInfo {
+  authenticated: boolean;
+  storageMode?: {
+    database: string;
+    blob: string;
+  };
+}
+
+export const api = {
+  getContent(): Promise<SiteContent> {
+    return request<SiteContent>('/api/content');
+  },
+  updateContent(payload: SiteContent): Promise<SiteContent> {
+    return request<SiteContent>('/api/content', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+  getMembers(params?: {
+    search?: string;
+    division?: string;
+    status?: string;
+    highCommand?: boolean;
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedMembers> {
+    const q = new URLSearchParams();
+    if (params?.search) q.set('search', params.search);
+    if (params?.division && params.division !== 'ALL') q.set('division', params.division);
+    if (params?.status && params.status !== 'ALL') q.set('status', params.status);
+    if (params?.highCommand !== undefined) q.set('highCommand', String(params.highCommand));
+    if (params?.page) q.set('page', String(params.page));
+    if (params?.limit) q.set('limit', String(params.limit));
+    const qs = q.toString();
+    return request<PaginatedMembers>(`/api/members${qs ? `?${qs}` : ''}`);
+  },
+  createMember(payload: MemberPayload): Promise<Member> {
+    return request<Member>('/api/members', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  updateMember(id: number, payload: MemberPayload): Promise<Member> {
+    return request<Member>(`/api/members/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+  deleteMember(id: number): Promise<{ deleted: boolean; id: number }> {
+    return request<{ deleted: boolean; id: number }>(`/api/members/${id}`, {
+      method: 'DELETE',
+    });
+  },
+  async uploadImage(file: File, previousUrl?: string): Promise<{ url: string; storage: string }> {
+    const prepared = await prepareImageForUpload(file);
+    return request<{ url: string; storage: string }>('/api/upload', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...prepared,
+        previousUrl,
+      }),
+    });
+  },
+  getSession(): Promise<SessionInfo> {
+    return request<SessionInfo>('/api/auth/session');
+  },
+  login(password: string): Promise<{ authenticated: boolean }> {
+    return request<{ authenticated: boolean }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    });
+  },
+  logout(): Promise<{ authenticated: boolean }> {
+    return request<{ authenticated: boolean }>('/api/auth/logout', {
+      method: 'POST',
+    });
+  },
+};

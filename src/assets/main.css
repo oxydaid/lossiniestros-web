@@ -1,0 +1,87 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@theme {
+  --color-dark: #171614;
+  --color-surface: #211E19;
+  --color-surface2: #29241E;
+  --color-accent: #A96530;
+  --color-gold: #C99A54;
+  --color-cream: #E8DFD0;
+  --color-muted: #92877A;
+
+  --font-heading: "Barlow Condensed", sans-serif;
+  --font-body: "DM Sans", sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 90px;
+    background-color: #171614;
+    color: #E8DFD0;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid #C99A54;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+.gold-line {
+  background: linear-gradient(90deg, #C99A54, transparent);
+}
+
+.outline-text {
+  -webkit-text-stroke: 1px rgba(201, 154, 84, 0.4);
+  color: transparent;
+}
+
+.image-overlay {
+  background: linear-gradient(0deg, rgba(23, 22, 20, 0.92), rgba(23, 22, 20, 0.08) 80%);
+}
+
+/* Custom Tailwind Typography styling for Cartel IC biographies */
+.prose-cartel {
+  --tw-prose-body: rgba(232, 223, 208, 0.8);
+  --tw-prose-headings: #E8DFD0;
+  --tw-prose-lead: rgba(232, 223, 208, 0.7);
+  --tw-prose-links: #C99A54;
+  --tw-prose-bold: #E8DFD0;
+  --tw-prose-counters: #C99A54;
+  --tw-prose-bullets: #C99A54;
+  --tw-prose-hr: rgba(255, 255, 255, 0.1);
+  --tw-prose-quotes: #E8DFD0;
+  --tw-prose-quote-borders: #C99A54;
+  --tw-prose-captions: #92877A;
+  --tw-prose-code: #C99A54;
+  --tw-prose-pre-bg: #211E19;
+  --tw-prose-th-borders: rgba(255, 255, 255, 0.15);
+  --tw-prose-td-borders: rgba(255, 255, 255, 0.08);
+}
+
+.prose-cartel h1,
+.prose-cartel h2,
+.prose-cartel h3 {
+  font-family: "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
