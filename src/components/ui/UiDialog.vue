@@ -50,7 +50,7 @@ function handlePointerDownOutside(event: Event) {
       <DialogOverlay
         class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out"
       />
-      <div class="fixed inset-0 z-50 overflow-y-auto p-3 sm:p-6">
+      <div v-if="open" class="fixed inset-0 z-50 overflow-y-auto p-3 sm:p-6">
         <div class="flex min-h-full items-center justify-center">
           <DialogContent
             :class="
