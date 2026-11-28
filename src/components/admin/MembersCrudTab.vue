@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { Edit3, Plus, Search, Shield, Trash2 } from 'lucide-vue-next';
 import { api } from '@/services/api';
+import { useOrgStore } from '@/stores/orgStore';
 import { useSiteStore } from '@/stores/siteStore';
 import { useToastStore } from '@/stores/toastStore';
 import { renderSafeMarkdown } from '@/utils/markdown';
@@ -15,14 +16,13 @@ import UiLabel from '@/components/ui/UiLabel.vue';
 import UiSelect, { type SelectOption } from '@/components/ui/UiSelect.vue';
 import UiSwitch from '@/components/ui/UiSwitch.vue';
 import UiTextarea from '@/components/ui/UiTextarea.vue';
-import type { DivisionItem, Member, MemberPayload, MemberStatus, RankItem } from '@/types/content';
+import type { Member, MemberPayload, MemberStatus } from '@/types/content';
 
+const orgStore = useOrgStore();
 const siteStore = useSiteStore();
 const toast = useToastStore();
 
 const members = ref<Member[]>([]);
-const divisionList = ref<DivisionItem[]>([]);
-const rankList = ref<RankItem[]>([]);
 const loading = ref(true);
 const search = ref('');
 
@@ -36,8 +36,8 @@ const emptyForm = (): MemberPayload => ({
   ic_name: '',
   avatar_url:
     'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=85&w=700&auto=format&fit=crop',
-  division: divisionList.value[0]?.name ?? 'Tactical Operations',
-  rank: rankList.value[rankList.value.length - 1]?.name ?? 'Soldado',
+  division: orgStore.divisions[0]?.name ?? 'Tactical Operations',
+  rank: orgStore.ranks[orgStore.ranks.length - 1]?.name ?? 'Soldado',
   bio: '',
   is_high_command: false,
   display_order: 100,
@@ -47,7 +47,7 @@ const emptyForm = (): MemberPayload => ({
 const form = ref<MemberPayload>(emptyForm());
 
 const divisionOptions = computed<SelectOption[]>(() => {
-  const opts: SelectOption[] = divisionList.value.map((d) => ({
+  const opts: SelectOption[] = orgStore.divisions.map((d) => ({
     value: d.name,
     label: d.name,
     description: d.description || undefined,
@@ -59,7 +59,7 @@ const divisionOptions = computed<SelectOption[]>(() => {
 });
 
 const rankOptions = computed<SelectOption[]>(() => {
-  const opts: SelectOption[] = rankList.value.map((r) => ({
+  const opts: SelectOption[] = orgStore.ranks.map((r) => ({
     value: r.name,
     label: r.name,
     description: `Tier ${r.hierarchy_level}${r.description ? ` — ${r.description}` : ''}`,
@@ -86,20 +86,13 @@ const filteredMembers = computed(() => {
 
 const bioPreviewHtml = computed(() => renderSafeMarkdown(form.value.bio));
 
-async function loadLookups() {
-  try {
-    const [dRes, rRes] = await Promise.all([api.getDivisions(), api.getRanks()]);
-    divisionList.value = dRes.items;
-    rankList.value = rRes.items;
-  } catch (err) {
-    console.warn('[MembersCrudTab] Failed to load divisions/ranks:', err);
-  }
-}
-
 async function loadMembers() {
   loading.value = true;
   try {
-    const [memRes] = await Promise.all([api.getMembers({ limit: 200, page: 1 }), loadLookups()]);
+    const [memRes] = await Promise.all([
+      api.getMembers({ limit: 200, page: 1, includeDivisions: false, fresh: true }),
+      orgStore.ensureLoaded(),
+    ]);
     members.value = memRes.items;
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Gagal memuat data member.');
@@ -109,7 +102,6 @@ async function loadMembers() {
 }
 
 function openCreate() {
-  loadLookups();
   editingId.value = null;
   form.value = emptyForm();
   showBioPreview.value = false;
@@ -117,7 +109,6 @@ function openCreate() {
 }
 
 function openEdit(member: Member) {
-  loadLookups();
   editingId.value = member.id;
   form.value = {
     ic_name: member.ic_name,
@@ -149,8 +140,9 @@ async function handleSaveMember() {
       );
       toast.success(`${created.ic_name} berhasil ditambahkan.`);
     }
+    siteStore.syncHighCommandFromList(members.value);
+    siteStore.markMutated();
     editorOpen.value = false;
-    await Promise.all([loadMembers(), siteStore.refreshHighCommand()]);
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Gagal menyimpan member.');
   } finally {
@@ -164,9 +156,10 @@ async function confirmDelete() {
   try {
     await api.deleteMember(target.id);
     members.value = members.value.filter((m) => m.id !== target.id);
+    siteStore.syncHighCommandFromList(members.value);
+    siteStore.markMutated();
     deleteTarget.value = null;
     toast.success(`${target.ic_name} dihapus dari daftar.`);
-    await Promise.all([loadMembers(), siteStore.refreshHighCommand()]);
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Gagal menghapus member.');
   }

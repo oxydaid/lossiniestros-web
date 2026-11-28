@@ -1,12 +1,14 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireAdmin } from '../_lib/auth.js';
+import { applyReadCacheHeaders } from '../_lib/cache.js';
 import { createDivision, listDivisions } from '../_lib/db.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'GET') {
     try {
+      const isFresh = String(req.query?.fresh ?? '') === '1';
       const items = await listDivisions();
-      res.setHeader('Cache-Control', 'no-store, max-age=0');
+      applyReadCacheHeaders(res, isFresh);
       return res.status(200).json({ items });
     } catch (err) {
       return res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to list divisions' });

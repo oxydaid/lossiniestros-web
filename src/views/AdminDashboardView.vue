@@ -50,7 +50,7 @@ async function handleLogout() {
 }
 
 onMounted(() => {
-  siteStore.fetchHomeData(true);
+  siteStore.fetchHomeData();
 });
 </script>
 

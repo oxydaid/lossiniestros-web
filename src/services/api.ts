@@ -8,10 +8,11 @@ import type {
 } from '@/types/content';
 import { prepareImageForUpload, type ImageUploadPreset } from '@/utils/imageCompress';
 
-async function request<T>(url: string, options?: RequestInit): Promise<T> {
+async function request<T>(url: string, options?: RequestInit, bypassCache = false): Promise<T> {
+  const isMutation = Boolean(options?.method && options.method !== 'GET');
   const res = await fetch(url, {
     credentials: 'include',
-    cache: 'no-store',
+    ...(bypassCache || isMutation ? { cache: 'no-store' as RequestCache } : {}),
     headers: {
       'Content-Type': 'application/json',
       ...(options?.headers ?? {}),
@@ -34,9 +35,21 @@ export interface SessionInfo {
   };
 }
 
+export interface BootstrapPayload {
+  content: SiteContent;
+  highCommand: Member[];
+}
+
 export const api = {
-  getContent(): Promise<SiteContent> {
-    return request<SiteContent>('/api/content');
+  getBootstrap(fresh = false): Promise<BootstrapPayload> {
+    return request<BootstrapPayload>(
+      `/api/bootstrap${fresh ? '?fresh=1' : ''}`,
+      undefined,
+      fresh
+    );
+  },
+  getContent(fresh = false): Promise<SiteContent> {
+    return request<SiteContent>(`/api/content${fresh ? '?fresh=1' : ''}`, undefined, fresh);
   },
   updateContent(payload: SiteContent): Promise<SiteContent> {
     return request<SiteContent>('/api/content', {
@@ -49,6 +62,8 @@ export const api = {
     division?: string;
     status?: string;
     highCommand?: boolean;
+    includeDivisions?: boolean;
+    fresh?: boolean;
     page?: number;
     limit?: number;
   }): Promise<PaginatedMembers> {
@@ -57,10 +72,16 @@ export const api = {
     if (params?.division && params.division !== 'ALL') q.set('division', params.division);
     if (params?.status && params.status !== 'ALL') q.set('status', params.status);
     if (params?.highCommand !== undefined) q.set('highCommand', String(params.highCommand));
+    if (params?.includeDivisions === false) q.set('includeDivisions', 'false');
+    if (params?.fresh) q.set('fresh', '1');
     if (params?.page) q.set('page', String(params.page));
     if (params?.limit) q.set('limit', String(params.limit));
     const qs = q.toString();
-    return request<PaginatedMembers>(`/api/members${qs ? `?${qs}` : ''}`);
+    return request<PaginatedMembers>(
+      `/api/members${qs ? `?${qs}` : ''}`,
+      undefined,
+      Boolean(params?.fresh || params?.search)
+    );
   },
   createMember(payload: MemberPayload): Promise<Member> {
     return request<Member>('/api/members', {
@@ -79,8 +100,12 @@ export const api = {
       method: 'DELETE',
     });
   },
-  getDivisions(): Promise<{ items: DivisionItem[] }> {
-    return request<{ items: DivisionItem[] }>('/api/divisions');
+  getDivisions(fresh = false): Promise<{ items: DivisionItem[] }> {
+    return request<{ items: DivisionItem[] }>(
+      `/api/divisions${fresh ? '?fresh=1' : ''}`,
+      undefined,
+      fresh
+    );
   },
   createDivision(payload: Omit<DivisionItem, 'id'>): Promise<DivisionItem> {
     return request<DivisionItem>('/api/divisions', {
@@ -99,8 +124,12 @@ export const api = {
       method: 'DELETE',
     });
   },
-  getRanks(): Promise<{ items: RankItem[] }> {
-    return request<{ items: RankItem[] }>('/api/ranks');
+  getRanks(fresh = false): Promise<{ items: RankItem[] }> {
+    return request<{ items: RankItem[] }>(
+      `/api/ranks${fresh ? '?fresh=1' : ''}`,
+      undefined,
+      fresh
+    );
   },
   createRank(payload: Omit<RankItem, 'id'>): Promise<RankItem> {
     return request<RankItem>('/api/ranks', {
@@ -148,7 +177,7 @@ export const api = {
     });
   },
   getSession(): Promise<SessionInfo> {
-    return request<SessionInfo>('/api/auth/session');
+    return request<SessionInfo>('/api/auth/session', undefined, true);
   },
   login(password: string): Promise<{ authenticated: boolean }> {
     return request<{ authenticated: boolean }>('/api/auth/login', {

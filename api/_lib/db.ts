@@ -116,6 +116,19 @@ export async function ensureSchemaAndSeed(): Promise<void> {
 
   if (!schemaReadyPromise) {
     schemaReadyPromise = (async () => {
+      // Fast 1-query check when database is already initialized
+      const check = await sql`
+        SELECT
+          to_regclass('public.site_settings') AS s,
+          to_regclass('public.members') AS m,
+          to_regclass('public.divisions') AS d,
+          to_regclass('public.ranks') AS r
+      `;
+      const row = check[0];
+      if (row?.s && row?.m && row?.d && row?.r) {
+        return;
+      }
+
       await sql`
         CREATE TABLE IF NOT EXISTS site_settings (
           key TEXT PRIMARY KEY,
@@ -139,6 +152,10 @@ export async function ensureSchemaAndSeed(): Promise<void> {
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
       `;
+
+      await sql`CREATE INDEX IF NOT EXISTS idx_members_order ON members (display_order ASC, id ASC);`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_members_hc ON members (display_order ASC, id ASC) WHERE is_high_command = TRUE;`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_members_div_status ON members (division, status);`;
 
       const existingSettings = await sql`SELECT key FROM site_settings WHERE key = 'main' LIMIT 1`;
       if (existingSettings.length === 0) {
@@ -274,25 +291,26 @@ export async function getSiteContent(): Promise<SiteContent> {
   return deepMergeContent(DEFAULT_SITE_CONTENT, data);
 }
 
-export async function updateSiteContent(payload: Partial<SiteContent>): Promise<SiteContent> {
-  const current = await getSiteContent();
-  const merged = deepMergeContent(current, payload);
+export async function updateSiteContent(
+  payload: Partial<SiteContent>
+): Promise<{ previous: SiteContent; updated: SiteContent }> {
+  const previous = await getSiteContent();
+  const updated = deepMergeContent(previous, payload);
 
   const sql = getSql();
   if (!sql) {
     const db = await readLocalDb();
-    db.siteContent = merged;
+    db.siteContent = updated;
     await writeLocalDb(db);
-    return merged;
+    return { previous, updated };
   }
 
-  await ensureSchemaAndSeed();
   await sql`
     INSERT INTO site_settings (key, data, updated_at)
-    VALUES ('main', ${JSON.stringify(merged)}::jsonb, NOW())
+    VALUES ('main', ${JSON.stringify(updated)}::jsonb, NOW())
     ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()
   `;
-  return merged;
+  return { previous, updated };
 }
 
 export interface MemberQuery {
@@ -300,6 +318,7 @@ export interface MemberQuery {
   division?: string;
   status?: string;
   highCommand?: boolean;
+  includeDivisions?: boolean;
   page?: number;
   limit?: number;
 }
@@ -325,6 +344,7 @@ export async function listMembers(query: MemberQuery): Promise<PaginatedMembers>
   const division = (query.division ?? '').trim();
   const status = (query.status ?? '').trim();
   const highCommand = query.highCommand;
+  const includeDivisions = query.includeDivisions !== false && highCommand !== true;
   const page = Math.max(1, Number(query.page) || 1);
   const limit = Math.min(200, Math.max(1, Number(query.limit) || 12));
 
@@ -332,12 +352,14 @@ export async function listMembers(query: MemberQuery): Promise<PaginatedMembers>
   if (!sql) {
     const db = await readLocalDb();
     const sorted = [...db.members].sort((a, b) => a.display_order - b.display_order || a.id - b.id);
-    const tableDivisions = [...(db.divisions ?? [])]
-      .sort((a, b) => a.display_order - b.display_order || a.id - b.id)
-      .map((d) => d.name);
-    const divisions = Array.from(
-      new Set([...tableDivisions, ...sorted.map((m) => m.division).filter(Boolean)])
-    );
+    const tableDivisions = includeDivisions
+      ? [...(db.divisions ?? [])]
+          .sort((a, b) => a.display_order - b.display_order || a.id - b.id)
+          .map((d) => d.name)
+      : [];
+    const divisions = includeDivisions
+      ? Array.from(new Set([...tableDivisions, ...sorted.map((m) => m.division).filter(Boolean)]))
+      : [];
 
     const filtered = sorted.filter((m) => {
       if (highCommand !== undefined && m.is_high_command !== highCommand) return false;
@@ -367,61 +389,97 @@ export async function listMembers(query: MemberQuery): Promise<PaginatedMembers>
 
   await ensureSchemaAndSeed();
 
-  const divTableRows = await sql`SELECT name FROM divisions ORDER BY display_order ASC, id ASC`;
-  const allDivRows = await sql`SELECT DISTINCT division FROM members WHERE division <> '' ORDER BY division ASC`;
-  const divisions = Array.from(
-    new Set([
-      ...divTableRows.map((r) => String(r.name)),
-      ...allDivRows.map((r) => String(r.division)),
-    ])
-  );
-
   const searchPattern = search ? `%${search}%` : '';
   const divisionFilter = division && division !== 'ALL' ? division : '';
   const statusFilter = status && status !== 'ALL' ? status : '';
   const hcFilter = highCommand === undefined ? null : highCommand;
+  const offset = (page - 1) * limit;
 
-  const countRows = await sql`
-    SELECT COUNT(*)::int AS total
-    FROM members
-    WHERE (${hcFilter}::boolean IS NULL OR is_high_command = ${hcFilter})
-      AND (${divisionFilter} = '' OR division = ${divisionFilter})
-      AND (${statusFilter} = '' OR status = ${statusFilter})
-      AND (
-        ${searchPattern} = ''
-        OR LOWER(ic_name) LIKE ${searchPattern}
-        OR LOWER(rank) LIKE ${searchPattern}
-        OR LOWER(division) LIKE ${searchPattern}
-        OR LOWER(bio) LIKE ${searchPattern}
-      )
-  `;
+  // Run window-counted member query (1 SQL query) + optional divisions query in parallel
+  const [rows, divRows] = await Promise.all([
+    sql`
+      SELECT
+        id, ic_name, avatar_url, division, rank, bio, is_high_command, display_order, status,
+        COUNT(*) OVER()::int AS total_count
+      FROM members
+      WHERE (${hcFilter}::boolean IS NULL OR is_high_command = ${hcFilter})
+        AND (${divisionFilter} = '' OR division = ${divisionFilter})
+        AND (${statusFilter} = '' OR status = ${statusFilter})
+        AND (
+          ${searchPattern} = ''
+          OR LOWER(ic_name) LIKE ${searchPattern}
+          OR LOWER(rank) LIKE ${searchPattern}
+          OR LOWER(division) LIKE ${searchPattern}
+          OR LOWER(bio) LIKE ${searchPattern}
+        )
+      ORDER BY display_order ASC, id ASC
+      LIMIT ${limit} OFFSET ${offset}
+    `,
+    includeDivisions
+      ? sql`
+          SELECT name FROM (
+            SELECT name, display_order, 0 AS grp FROM divisions
+            UNION
+            SELECT DISTINCT division AS name, 9999 AS display_order, 1 AS grp FROM members WHERE division <> ''
+          ) AS combined
+          ORDER BY grp ASC, display_order ASC, name ASC
+        `
+      : Promise.resolve([]),
+  ]);
 
-  const total = Number(countRows[0]?.total ?? 0);
+  const divisions = includeDivisions
+    ? Array.from(new Set(divRows.map((r) => String(r.name))))
+    : [];
+
+  let total = Number(rows[0]?.total_count ?? 0);
+  let finalRows = rows;
+  let safePage = page;
+
+  // Handle requested page > totalPages gracefully
+  if (rows.length === 0 && page > 1) {
+    const countRows = await sql`
+      SELECT COUNT(*)::int AS total
+      FROM members
+      WHERE (${hcFilter}::boolean IS NULL OR is_high_command = ${hcFilter})
+        AND (${divisionFilter} = '' OR division = ${divisionFilter})
+        AND (${statusFilter} = '' OR status = ${statusFilter})
+        AND (
+          ${searchPattern} = ''
+          OR LOWER(ic_name) LIKE ${searchPattern}
+          OR LOWER(rank) LIKE ${searchPattern}
+          OR LOWER(division) LIKE ${searchPattern}
+          OR LOWER(bio) LIKE ${searchPattern}
+        )
+    `;
+    total = Number(countRows[0]?.total ?? 0);
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    safePage = totalPages;
+    if (total > 0) {
+      finalRows = await sql`
+        SELECT id, ic_name, avatar_url, division, rank, bio, is_high_command, display_order, status
+        FROM members
+        WHERE (${hcFilter}::boolean IS NULL OR is_high_command = ${hcFilter})
+          AND (${divisionFilter} = '' OR division = ${divisionFilter})
+          AND (${statusFilter} = '' OR status = ${statusFilter})
+          AND (
+            ${searchPattern} = ''
+            OR LOWER(ic_name) LIKE ${searchPattern}
+            OR LOWER(rank) LIKE ${searchPattern}
+            OR LOWER(division) LIKE ${searchPattern}
+            OR LOWER(bio) LIKE ${searchPattern}
+          )
+        ORDER BY display_order ASC, id ASC
+        LIMIT ${limit} OFFSET ${(safePage - 1) * limit}
+      `;
+    }
+  }
+
   const totalPages = Math.max(1, Math.ceil(total / limit));
-  const safePage = Math.min(page, totalPages);
-  const offset = (safePage - 1) * limit;
-
-  const rows = await sql`
-    SELECT id, ic_name, avatar_url, division, rank, bio, is_high_command, display_order, status, created_at, updated_at
-    FROM members
-    WHERE (${hcFilter}::boolean IS NULL OR is_high_command = ${hcFilter})
-      AND (${divisionFilter} = '' OR division = ${divisionFilter})
-      AND (${statusFilter} = '' OR status = ${statusFilter})
-      AND (
-        ${searchPattern} = ''
-        OR LOWER(ic_name) LIKE ${searchPattern}
-        OR LOWER(rank) LIKE ${searchPattern}
-        OR LOWER(division) LIKE ${searchPattern}
-        OR LOWER(bio) LIKE ${searchPattern}
-      )
-    ORDER BY display_order ASC, id ASC
-    LIMIT ${limit} OFFSET ${offset}
-  `;
 
   return {
-    items: rows.map(normalizeMemberRow),
+    items: finalRows.map(normalizeMemberRow),
     total,
-    page: safePage,
+    page: Math.min(safePage, totalPages),
     limit,
     totalPages,
     divisions,

@@ -11,6 +11,7 @@ interface RouteMatch {
 
 function matchApiRoute(pathname: string): RouteMatch | null {
   if (pathname === '/api/health') return { file: './api/health.ts', params: {} };
+  if (pathname === '/api/bootstrap') return { file: './api/bootstrap.ts', params: {} };
   if (pathname === '/api/auth/login') return { file: './api/auth/login.ts', params: {} };
   if (pathname === '/api/auth/logout') return { file: './api/auth/logout.ts', params: {} };
   if (pathname === '/api/auth/session') return { file: './api/auth/session.ts', params: {} };

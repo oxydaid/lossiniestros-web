@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { Award, Edit3, Layers, Plus, Trash2 } from 'lucide-vue-next';
 import { api } from '@/services/api';
+import { useOrgStore } from '@/stores/orgStore';
+import { useSiteStore } from '@/stores/siteStore';
 import { useToastStore } from '@/stores/toastStore';
 import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
@@ -12,11 +14,13 @@ import UiLabel from '@/components/ui/UiLabel.vue';
 import UiTextarea from '@/components/ui/UiTextarea.vue';
 import type { DivisionItem, RankItem } from '@/types/content';
 
+const orgStore = useOrgStore();
+const siteStore = useSiteStore();
 const toast = useToastStore();
 
-const divisions = ref<DivisionItem[]>([]);
-const ranks = ref<RankItem[]>([]);
-const loading = ref(true);
+const divisions = computed(() => orgStore.divisions);
+const ranks = computed(() => orgStore.ranks);
+const loading = computed(() => orgStore.loading && !orgStore.loaded);
 
 // Division modal state
 const divModalOpen = ref(false);
@@ -34,15 +38,10 @@ const rankForm = ref({ name: '', hierarchy_level: 10, description: '' });
 const deleteState = ref<{ kind: 'division' | 'rank'; id: number; name: string } | null>(null);
 
 async function loadAll() {
-  loading.value = true;
   try {
-    const [dRes, rRes] = await Promise.all([api.getDivisions(), api.getRanks()]);
-    divisions.value = dRes.items;
-    ranks.value = rRes.items;
+    await orgStore.ensureLoaded();
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Gagal memuat data divisi & jabatan.');
-  } finally {
-    loading.value = false;
   }
 }
 
@@ -63,19 +62,15 @@ async function saveDivision() {
   try {
     if (editingDivId.value !== null) {
       const updated = await api.updateDivision(editingDivId.value, divForm.value);
-      divisions.value = divisions.value
-        .map((d) => (d.id === updated.id ? updated : d))
-        .sort((a, b) => a.display_order - b.display_order || a.id - b.id);
+      orgStore.upsertDivision(updated);
       toast.success(`Divisi "${updated.name}" diperbarui.`);
     } else {
       const created = await api.createDivision(divForm.value);
-      divisions.value = [...divisions.value, created].sort(
-        (a, b) => a.display_order - b.display_order || a.id - b.id
-      );
+      orgStore.upsertDivision(created);
       toast.success(`Divisi "${created.name}" ditambahkan.`);
     }
+    siteStore.markMutated();
     divModalOpen.value = false;
-    await loadAll();
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Gagal menyimpan divisi.');
   } finally {
@@ -100,19 +95,15 @@ async function saveRank() {
   try {
     if (editingRankId.value !== null) {
       const updated = await api.updateRank(editingRankId.value, rankForm.value);
-      ranks.value = ranks.value
-        .map((r) => (r.id === updated.id ? updated : r))
-        .sort((a, b) => a.hierarchy_level - b.hierarchy_level || a.id - b.id);
+      orgStore.upsertRank(updated);
       toast.success(`Jabatan "${updated.name}" diperbarui.`);
     } else {
       const created = await api.createRank(rankForm.value);
-      ranks.value = [...ranks.value, created].sort(
-        (a, b) => a.hierarchy_level - b.hierarchy_level || a.id - b.id
-      );
+      orgStore.upsertRank(created);
       toast.success(`Jabatan "${created.name}" ditambahkan.`);
     }
+    siteStore.markMutated();
     rankModalOpen.value = false;
-    await loadAll();
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Gagal menyimpan jabatan.');
   } finally {
@@ -126,15 +117,15 @@ async function confirmDelete() {
   try {
     if (target.kind === 'division') {
       await api.deleteDivision(target.id);
-      divisions.value = divisions.value.filter((d) => d.id !== target.id);
+      orgStore.removeDivision(target.id);
       toast.success(`Divisi "${target.name}" dihapus.`);
     } else {
       await api.deleteRank(target.id);
-      ranks.value = ranks.value.filter((r) => r.id !== target.id);
+      orgStore.removeRank(target.id);
       toast.success(`Jabatan "${target.name}" dihapus.`);
     }
+    siteStore.markMutated();
     deleteState.value = null;
-    await loadAll();
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Gagal menghapus data.');
   }

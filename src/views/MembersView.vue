@@ -58,6 +58,7 @@ async function fetchMembers() {
       search: search.value,
       division: selectedDivision.value,
       status: selectedStatus.value,
+      fresh: siteStore.hasRecentMutation(),
       page: page.value,
       limit,
     });

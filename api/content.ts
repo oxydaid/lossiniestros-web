@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireAdmin } from './_lib/auth.js';
+import { applyReadCacheHeaders } from './_lib/cache.js';
 import { getSiteContent, updateSiteContent } from './_lib/db.js';
 import { collectSiteImageUrls, deleteManagedImage } from './_lib/storage.js';
 import type { SiteContent } from '../src/types/content.js';
@@ -7,8 +8,9 @@ import type { SiteContent } from '../src/types/content.js';
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'GET') {
     try {
+      const isFresh = String(req.query?.fresh ?? '') === '1';
       const content = await getSiteContent();
-      res.setHeader('Cache-Control', 'no-store, max-age=0');
+      applyReadCacheHeaders(res, isFresh);
       return res.status(200).json(content);
     } catch (err) {
       return res.status(500).json({
@@ -25,13 +27,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(400).json({ error: 'Invalid content payload' });
       }
 
-      const previousContent = await getSiteContent();
-      const prevUrls = collectSiteImageUrls(previousContent);
-
-      const updated = await updateSiteContent(body);
+      const { previous, updated } = await updateSiteContent(body);
+      const prevUrls = collectSiteImageUrls(previous);
       const nextUrls = collectSiteImageUrls(updated);
 
-      // Remove orphaned managed images (Vercel Blob / Docker volume) that are no longer referenced
       const orphaned = Array.from(prevUrls).filter((u) => !nextUrls.has(u));
       if (orphaned.length > 0) {
         await Promise.all(orphaned.map((u) => deleteManagedImage(u)));

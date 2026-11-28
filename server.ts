@@ -6,6 +6,7 @@ import { URL } from 'node:url';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 import healthHandler from './api/health';
+import bootstrapHandler from './api/bootstrap';
 import loginHandler from './api/auth/login';
 import logoutHandler from './api/auth/logout';
 import sessionHandler from './api/auth/session';
@@ -110,6 +111,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, pa
 
   let handler: ((req: VercelRequest, res: VercelResponse) => unknown) | null = null;
   if (pathname === '/api/health') handler = healthHandler;
+  else if (pathname === '/api/bootstrap') handler = bootstrapHandler;
   else if (pathname === '/api/auth/login') handler = loginHandler;
   else if (pathname === '/api/auth/logout') handler = logoutHandler;
   else if (pathname === '/api/auth/session') handler = sessionHandler;

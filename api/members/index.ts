@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireAdmin } from '../_lib/auth.js';
+import { applyReadCacheHeaders } from '../_lib/cache.js';
 import { createMember, listMembers } from '../_lib/db.js';
 import type { MemberPayload, MemberStatus } from '../../src/types/content.js';
 
@@ -46,16 +47,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try {
       const q = req.query ?? {};
       const highCommandParam = q.highCommand !== undefined ? String(q.highCommand) : undefined;
+      const includeDivisionsParam =
+        q.includeDivisions !== undefined ? String(q.includeDivisions) : undefined;
+      const searchStr = q.search ? String(q.search).trim() : '';
+      const isFresh = String(q.fresh ?? '') === '1';
+
       const result = await listMembers({
-        search: q.search ? String(q.search) : undefined,
+        search: searchStr || undefined,
         division: q.division ? String(q.division) : undefined,
         status: q.status ? String(q.status) : undefined,
         highCommand:
           highCommandParam === 'true' ? true : highCommandParam === 'false' ? false : undefined,
+        includeDivisions: includeDivisionsParam === 'false' ? false : undefined,
         page: q.page ? Number(q.page) : 1,
         limit: q.limit ? Number(q.limit) : 12,
       });
-      res.setHeader('Cache-Control', 'no-store, max-age=0');
+      // Cache non-search public requests on Edge CDN; always bypass for admin (fresh=1) or free-text search
+      applyReadCacheHeaders(res, isFresh || Boolean(searchStr));
       return res.status(200).json(result);
     } catch (err) {
       return res.status(500).json({
