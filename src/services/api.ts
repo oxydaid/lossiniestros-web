@@ -114,13 +114,13 @@ export const api = {
     });
   },
   updateDivision(id: number, payload: Omit<DivisionItem, 'id'>): Promise<DivisionItem> {
-    return request<DivisionItem>(`/api/divisions/${id}`, {
+    return request<DivisionItem>(`/api/divisions?id=${id}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     });
   },
   deleteDivision(id: number): Promise<{ deleted: boolean; id: number }> {
-    return request<{ deleted: boolean; id: number }>(`/api/divisions/${id}`, {
+    return request<{ deleted: boolean; id: number }>(`/api/divisions?id=${id}`, {
       method: 'DELETE',
     });
   },
@@ -138,13 +138,13 @@ export const api = {
     });
   },
   updateRank(id: number, payload: Omit<RankItem, 'id'>): Promise<RankItem> {
-    return request<RankItem>(`/api/ranks/${id}`, {
+    return request<RankItem>(`/api/ranks?id=${id}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     });
   },
   deleteRank(id: number): Promise<{ deleted: boolean; id: number }> {
-    return request<{ deleted: boolean; id: number }>(`/api/ranks/${id}`, {
+    return request<{ deleted: boolean; id: number }>(`/api/ranks?id=${id}`, {
       method: 'DELETE',
     });
   },

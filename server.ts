@@ -7,16 +7,12 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 import healthHandler from './api/health';
 import bootstrapHandler from './api/bootstrap';
-import loginHandler from './api/auth/login';
-import logoutHandler from './api/auth/logout';
-import sessionHandler from './api/auth/session';
+import authActionHandler from './api/auth/[action]';
 import contentHandler from './api/content';
 import membersIndexHandler from './api/members/index';
 import memberIdHandler from './api/members/[id]';
-import divisionsIndexHandler from './api/divisions/index';
-import divisionIdHandler from './api/divisions/[id]';
-import ranksIndexHandler from './api/ranks/index';
-import rankIdHandler from './api/ranks/[id]';
+import divisionsHandler from './api/divisions';
+import ranksHandler from './api/ranks';
 import uploadHandler from './api/upload';
 import { closeDatabase } from './api/_lib/db';
 
@@ -112,27 +108,28 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, pa
   let handler: ((req: VercelRequest, res: VercelResponse) => unknown) | null = null;
   if (pathname === '/api/health') handler = healthHandler;
   else if (pathname === '/api/bootstrap') handler = bootstrapHandler;
-  else if (pathname === '/api/auth/login') handler = loginHandler;
-  else if (pathname === '/api/auth/logout') handler = logoutHandler;
-  else if (pathname === '/api/auth/session') handler = sessionHandler;
   else if (pathname === '/api/content') handler = contentHandler;
   else if (pathname === '/api/members') handler = membersIndexHandler;
-  else if (pathname === '/api/divisions') handler = divisionsIndexHandler;
-  else if (pathname === '/api/ranks') handler = ranksIndexHandler;
+  else if (pathname === '/api/divisions') handler = divisionsHandler;
+  else if (pathname === '/api/ranks') handler = ranksHandler;
   else if (pathname === '/api/upload') handler = uploadHandler;
   else {
+    const authMatch = pathname.match(/^\/api\/auth\/([^/]+)$/);
     const memberMatch = pathname.match(/^\/api\/members\/([^/]+)$/);
     const divisionMatch = pathname.match(/^\/api\/divisions\/([^/]+)$/);
     const rankMatch = pathname.match(/^\/api\/ranks\/([^/]+)$/);
-    if (memberMatch) {
+    if (authMatch) {
+      query.action = decodeURIComponent(authMatch[1]);
+      handler = authActionHandler;
+    } else if (memberMatch) {
       query.id = decodeURIComponent(memberMatch[1]);
       handler = memberIdHandler;
     } else if (divisionMatch) {
       query.id = decodeURIComponent(divisionMatch[1]);
-      handler = divisionIdHandler;
+      handler = divisionsHandler;
     } else if (rankMatch) {
       query.id = decodeURIComponent(rankMatch[1]);
-      handler = rankIdHandler;
+      handler = ranksHandler;
     }
   }
 

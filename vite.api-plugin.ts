@@ -12,14 +12,19 @@ interface RouteMatch {
 function matchApiRoute(pathname: string): RouteMatch | null {
   if (pathname === '/api/health') return { file: './api/health.ts', params: {} };
   if (pathname === '/api/bootstrap') return { file: './api/bootstrap.ts', params: {} };
-  if (pathname === '/api/auth/login') return { file: './api/auth/login.ts', params: {} };
-  if (pathname === '/api/auth/logout') return { file: './api/auth/logout.ts', params: {} };
-  if (pathname === '/api/auth/session') return { file: './api/auth/session.ts', params: {} };
   if (pathname === '/api/content') return { file: './api/content.ts', params: {} };
   if (pathname === '/api/members') return { file: './api/members/index.ts', params: {} };
-  if (pathname === '/api/divisions') return { file: './api/divisions/index.ts', params: {} };
-  if (pathname === '/api/ranks') return { file: './api/ranks/index.ts', params: {} };
+  if (pathname === '/api/divisions') return { file: './api/divisions.ts', params: {} };
+  if (pathname === '/api/ranks') return { file: './api/ranks.ts', params: {} };
   if (pathname === '/api/upload') return { file: './api/upload.ts', params: {} };
+
+  const authMatch = pathname.match(/^\/api\/auth\/([^/]+)$/);
+  if (authMatch) {
+    return {
+      file: './api/auth/[action].ts',
+      params: { action: decodeURIComponent(authMatch[1]) },
+    };
+  }
 
   const memberIdMatch = pathname.match(/^\/api\/members\/([^/]+)$/);
   if (memberIdMatch) {
@@ -32,7 +37,7 @@ function matchApiRoute(pathname: string): RouteMatch | null {
   const divisionIdMatch = pathname.match(/^\/api\/divisions\/([^/]+)$/);
   if (divisionIdMatch) {
     return {
-      file: './api/divisions/[id].ts',
+      file: './api/divisions.ts',
       params: { id: decodeURIComponent(divisionIdMatch[1]) },
     };
   }
@@ -40,7 +45,7 @@ function matchApiRoute(pathname: string): RouteMatch | null {
   const rankIdMatch = pathname.match(/^\/api\/ranks\/([^/]+)$/);
   if (rankIdMatch) {
     return {
-      file: './api/ranks/[id].ts',
+      file: './api/ranks.ts',
       params: { id: decodeURIComponent(rankIdMatch[1]) },
     };
   }

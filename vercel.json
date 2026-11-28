@@ -5,6 +5,14 @@
   "buildCommand": "pnpm build",
   "rewrites": [
     {
+      "source": "/api/divisions/:id",
+      "destination": "/api/divisions?id=:id"
+    },
+    {
+      "source": "/api/ranks/:id",
+      "destination": "/api/ranks?id=:id"
+    },
+    {
       "source": "/((?!api/|assets/|images/|robots\\.txt|sitemap\\.xml|favicon\\.svg).*)",
       "destination": "/index.html"
     }
