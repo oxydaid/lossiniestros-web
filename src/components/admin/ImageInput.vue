@@ -118,11 +118,11 @@ async function handleClearImage() {
       </div>
     </div>
 
-    <div class="flex items-start gap-3">
+    <div class="flex flex-col sm:flex-row sm:items-start gap-3 min-w-0">
       <div
         :class="[
           'rounded-md bg-dark border border-white/10 shrink-0 overflow-hidden flex items-center justify-center',
-          isOpenGraph ? 'w-32 h-20' : 'w-20 h-20',
+          isOpenGraph ? 'w-full max-w-[220px] sm:w-32 aspect-[1.91/1] sm:aspect-auto sm:h-20' : 'w-20 h-20',
         ]"
       >
         <img
@@ -134,7 +134,7 @@ async function handleClearImage() {
         <span v-else class="text-[9px] uppercase text-white/30">Kosong</span>
       </div>
 
-      <div class="flex-1 min-w-0">
+      <div class="flex-1 min-w-0 w-full">
         <div v-if="mode === 'upload'" class="space-y-2">
           <input
             ref="fileInput"
@@ -163,7 +163,7 @@ async function handleClearImage() {
               <span>Hapus Gambar</span>
             </UiButton>
           </div>
-          <p class="text-[10px] text-white/45 leading-relaxed">
+          <p class="text-[10px] text-white/45 leading-relaxed break-words">
             <template v-if="isOpenGraph">
               Otomatis dikonversi ke <strong>JPG &lt; 200 KB</strong> (maks 1200px) agar terbaca di WhatsApp, Discord, Facebook, Telegram &amp; X.
             </template>

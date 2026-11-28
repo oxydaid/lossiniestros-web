@@ -5,7 +5,7 @@ const props = withDefaults(defineProps<{ class?: string }>(), { class: '' });
 </script>
 
 <template>
-  <div :class="cn('rounded-lg border border-white/10 bg-surface text-cream shadow-sm', props.class)">
+  <div :class="cn('min-w-0 rounded-lg border border-white/10 bg-surface text-cream shadow-sm', props.class)">
     <slot />
   </div>
 </template>

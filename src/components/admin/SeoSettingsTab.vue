@@ -76,14 +76,14 @@ async function handleSave() {
 </script>
 
 <template>
-  <form class="space-y-6" @submit.prevent="handleSave">
+  <form class="space-y-6 min-w-0" @submit.prevent="handleSave">
     <!-- Top Action Bar -->
-    <UiCard class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-      <div>
+    <UiCard class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-hidden">
+      <div class="min-w-0">
         <p class="text-xs font-semibold uppercase tracking-wider text-gold">
           Search Engine &amp; Social Media Sharing
         </p>
-        <p class="text-xs text-white/50 mt-0.5">
+        <p class="text-xs text-white/50 mt-0.5 break-words">
           Atur meta tag Google dan preview link saat dibagikan ke Discord, WhatsApp, Facebook, &amp; X.
         </p>
       </div>
@@ -101,14 +101,16 @@ async function handleSave() {
       </div>
     </UiCard>
 
-    <div class="grid lg:grid-cols-12 gap-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
       <!-- Left Column: SEO & Open Graph Forms -->
-      <div class="lg:col-span-7 space-y-6">
+      <div class="lg:col-span-7 space-y-6 min-w-0">
         <!-- SEO Card -->
-        <UiCard class="p-6 space-y-5">
-          <div class="border-b border-white/10 pb-3 flex items-center gap-2">
-            <Globe class="w-4 h-4 text-gold" aria-hidden="true" />
-            <h2 class="font-heading text-2xl uppercase text-gold">Meta SEO (Google &amp; Search Engine)</h2>
+        <UiCard class="p-4 sm:p-6 space-y-5 overflow-hidden">
+          <div class="border-b border-white/10 pb-3 flex items-center gap-2 min-w-0">
+            <Globe class="w-4 h-4 text-gold shrink-0" aria-hidden="true" />
+            <h2 class="font-heading text-xl sm:text-2xl uppercase text-gold break-words">
+              Meta SEO (Google &amp; Search Engine)
+            </h2>
           </div>
 
           <div>
@@ -164,10 +166,10 @@ async function handleSave() {
             </p>
           </div>
 
-          <div class="flex items-center justify-between gap-4 rounded-md bg-dark/50 border border-white/10 px-4 py-3">
-            <div>
-              <p class="text-xs font-medium text-cream">Izinkan Mesin Pencari Mengindeks Web</p>
-              <p class="text-[11px] text-white/45">
+          <div class="flex items-center justify-between gap-4 rounded-md bg-dark/50 border border-white/10 px-3.5 py-3 min-w-0">
+            <div class="min-w-0">
+              <p class="text-xs font-medium text-cream break-words">Izinkan Mesin Pencari Mengindeks Web</p>
+              <p class="text-[11px] text-white/45 break-words">
                 Aktif = <code>index, follow</code> · Nonaktif = <code>noindex, nofollow</code>
               </p>
             </div>
@@ -176,10 +178,12 @@ async function handleSave() {
         </UiCard>
 
         <!-- Open Graph Card -->
-        <UiCard class="p-6 space-y-5">
-          <div class="border-b border-white/10 pb-3 flex items-center gap-2">
-            <Share2 class="w-4 h-4 text-gold" aria-hidden="true" />
-            <h2 class="font-heading text-2xl uppercase text-gold">Open Graph &amp; Social Media Card</h2>
+        <UiCard class="p-4 sm:p-6 space-y-5 overflow-hidden">
+          <div class="border-b border-white/10 pb-3 flex items-center gap-2 min-w-0">
+            <Share2 class="w-4 h-4 text-gold shrink-0" aria-hidden="true" />
+            <h2 class="font-heading text-xl sm:text-2xl uppercase text-gold break-words">
+              Open Graph &amp; Social Media Card
+            </h2>
           </div>
 
           <div class="grid sm:grid-cols-2 gap-4">
@@ -221,14 +225,14 @@ async function handleSave() {
       </div>
 
       <!-- Right Column: Live Social Share Preview -->
-      <div class="lg:col-span-5 space-y-4">
-        <UiCard class="p-6 space-y-4 lg:sticky lg:top-8">
-          <div class="flex items-center justify-between border-b border-white/10 pb-3">
+      <div class="lg:col-span-5 space-y-4 min-w-0">
+        <UiCard class="p-4 sm:p-6 space-y-4 lg:sticky lg:top-8 overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
             <p class="text-xs font-bold uppercase tracking-widest text-gold">Preview Share Link</p>
             <UiBadge variant="gold">WhatsApp / Discord / X</UiBadge>
           </div>
 
-          <div class="rounded-lg overflow-hidden border border-white/15 bg-[#1E1F22] shadow-xl">
+          <div class="rounded-lg overflow-hidden border border-white/15 bg-[#1E1F22] shadow-xl min-w-0">
             <div class="aspect-[1.91/1] bg-dark relative overflow-hidden border-b border-white/10">
               <img
                 v-if="seoForm.ogImageUrl"
@@ -241,14 +245,14 @@ async function handleSave() {
               </div>
             </div>
 
-            <div class="p-4 space-y-1.5">
-              <p class="text-[10px] uppercase tracking-wider text-white/45">
+            <div class="p-4 space-y-1.5 min-w-0">
+              <p class="text-[10px] uppercase tracking-wider text-white/45 break-words">
                 {{ previewDomain }} · {{ seoForm.ogSiteName }}
               </p>
-              <p class="font-semibold text-sm text-cream line-clamp-2">
+              <p class="font-semibold text-sm text-cream line-clamp-2 break-words">
                 {{ seoForm.ogTitle || seoForm.siteTitle }}
               </p>
-              <p class="text-xs text-white/60 line-clamp-3 leading-relaxed">
+              <p class="text-xs text-white/60 line-clamp-3 leading-relaxed break-words">
                 {{ seoForm.ogDescription || seoForm.metaDescription }}
               </p>
             </div>
