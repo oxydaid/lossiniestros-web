@@ -1,4 +1,5 @@
 import { neon } from '@neondatabase/serverless';
+import { Pool } from 'pg';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { DEFAULT_MEMBERS, DEFAULT_SITE_CONTENT } from '../../src/data/defaultContent';
@@ -10,18 +11,54 @@ interface LocalDbShape {
   nextId: number;
 }
 
-const LOCAL_DB_PATH = path.resolve(process.cwd(), '.local-db.json');
+type SqlTag = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Record<string, unknown>[]>;
+
+const LOCAL_DB_PATH = process.env.LOCAL_DB_PATH || path.resolve(process.cwd(), '.local-db.json');
 
 let schemaReadyPromise: Promise<void> | null = null;
+let pgPool: Pool | null = null;
+let cachedSql: SqlTag | null = null;
 
-function getSql() {
+function getSql(): SqlTag | null {
   const url = process.env.DATABASE_URL;
   if (!url) return null;
-  return neon(url);
+  if (cachedSql) return cachedSql;
+
+  if (process.env.VERCEL || url.includes('neon.tech')) {
+    const neonSql = neon(url);
+    cachedSql = (strings, ...values) =>
+      neonSql(strings, ...values) as unknown as Promise<Record<string, unknown>[]>;
+    return cachedSql;
+  }
+
+  pgPool = new Pool({ connectionString: url });
+  cachedSql = async (strings: TemplateStringsArray, ...values: unknown[]) => {
+    const text = strings.reduce(
+      (acc, str, idx) => acc + str + (idx < values.length ? `$${idx + 1}` : ''),
+      ''
+    );
+    const result = await pgPool!.query(text, values);
+    return result.rows as Record<string, unknown>[];
+  };
+  return cachedSql;
+}
+
+export async function closeDatabase(): Promise<void> {
+  if (pgPool) {
+    await pgPool.end();
+    pgPool = null;
+    cachedSql = null;
+  }
 }
 
 export function isDatabaseConfigured(): boolean {
   return Boolean(process.env.DATABASE_URL);
+}
+
+export function getDatabaseMode(): string {
+  const url = process.env.DATABASE_URL;
+  if (!url) return 'local-json';
+  return process.env.VERCEL || url.includes('neon.tech') ? 'neon' : 'postgres';
 }
 
 async function readLocalDb(): Promise<LocalDbShape> {
@@ -40,6 +77,7 @@ async function readLocalDb(): Promise<LocalDbShape> {
 }
 
 async function writeLocalDb(data: LocalDbShape): Promise<void> {
+  await fs.mkdir(path.dirname(LOCAL_DB_PATH), { recursive: true });
   await fs.writeFile(LOCAL_DB_PATH, JSON.stringify(data, null, 2), 'utf8');
 }
 

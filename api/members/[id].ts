@@ -1,5 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { del } from '@vercel/blob';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { requireAdmin } from '../_lib/auth';
 import { deleteMember, getMemberById, updateMember } from '../_lib/db';
 import type { MemberPayload, MemberStatus } from '../../src/types/content';
@@ -10,12 +12,24 @@ function isVercelBlobUrl(url: string): boolean {
   return url.includes('.public.blob.vercel-storage.com') || url.includes('.blob.vercel-storage.com');
 }
 
-async function safeDeleteBlob(url: string) {
-  if (!process.env.BLOB_READ_WRITE_TOKEN || !isVercelBlobUrl(url)) return;
-  try {
-    await del(url);
-  } catch (err) {
-    console.warn('[blob-delete-warning]', err);
+async function safeDeleteStoredImage(url: string) {
+  if (process.env.BLOB_READ_WRITE_TOKEN && isVercelBlobUrl(url)) {
+    try {
+      await del(url);
+    } catch (err) {
+      console.warn('[blob-delete-warning]', err);
+    }
+    return;
+  }
+
+  if (process.env.UPLOAD_DIR && url.startsWith('/uploads/')) {
+    const filename = path.basename(url);
+    if (!filename) return;
+    try {
+      await fs.unlink(path.join(path.resolve(process.env.UPLOAD_DIR), filename));
+    } catch {
+      // Ignore if file already missing
+    }
   }
 }
 
@@ -64,7 +78,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const updated = await updateMember(id, payload);
     if (existing.avatar_url !== avatar_url) {
-      await safeDeleteBlob(existing.avatar_url);
+      await safeDeleteStoredImage(existing.avatar_url);
     }
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json(updated);
@@ -74,7 +88,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!(await requireAdmin(req, res))) return;
     const removed = await deleteMember(id);
     if (!removed) return res.status(404).json({ error: 'Member tidak ditemukan.' });
-    await safeDeleteBlob(removed.avatar_url);
+    await safeDeleteStoredImage(removed.avatar_url);
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({ deleted: true, id });
   }

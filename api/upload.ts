@@ -1,12 +1,26 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { del, put } from '@vercel/blob';
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { requireAdmin } from './_lib/auth';
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif']);
-const MAX_BYTES = 4 * 1024 * 1024; // 4 MB (fits within Vercel serverless payload limits)
+const MAX_BYTES = 4 * 1024 * 1024; // 4 MB
 
 function isVercelBlobUrl(url: string): boolean {
   return url.includes('.public.blob.vercel-storage.com') || url.includes('.blob.vercel-storage.com');
+}
+
+async function safeDeletePreviousDiskUpload(previousUrl: string | undefined, uploadDir: string) {
+  if (!previousUrl || !previousUrl.startsWith('/uploads/')) return;
+  const targetName = path.basename(previousUrl);
+  if (!targetName) return;
+  try {
+    await fs.unlink(path.join(uploadDir, targetName));
+  } catch {
+    // Ignore missing previous file
+  }
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -67,13 +81,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ url: blob.url, storage: 'vercel-blob' });
     }
 
+    if (process.env.UPLOAD_DIR) {
+      const uploadDir = path.resolve(process.env.UPLOAD_DIR);
+      await fs.mkdir(uploadDir, { recursive: true });
+      const uniqueName = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}-${safeName}`;
+      await fs.writeFile(path.join(uploadDir, uniqueName), buffer);
+      await safeDeletePreviousDiskUpload(body.previousUrl, uploadDir);
+      return res.status(200).json({ url: `/uploads/${uniqueName}`, storage: 'docker-volume' });
+    }
+
     if (process.env.VERCEL) {
       return res.status(503).json({
         error: 'BLOB_READ_WRITE_TOKEN belum diatur di Vercel Storage.',
       });
     }
 
-    // Local development fallback when BLOB_READ_WRITE_TOKEN is not configured
+    // Local development fallback when BLOB_READ_WRITE_TOKEN / UPLOAD_DIR is not configured
     const dataUrl = `data:${contentType};base64,${buffer.toString('base64')}`;
     return res.status(200).json({ url: dataUrl, storage: 'local-inline' });
   } catch (err) {

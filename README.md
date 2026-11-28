@@ -11,6 +11,7 @@
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
 ![pnpm](https://img.shields.io/badge/pnpm-12-F69220?style=for-the-badge&logo=pnpm&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Vercel-Ready-000000?style=for-the-badge&logo=vercel&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Production_Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![Neon Postgres](https://img.shields.io/badge/Neon-PostgreSQL-00E599?style=for-the-badge&logo=postgresql&logoColor=black)
 
 </div>
@@ -37,9 +38,9 @@
 | **Frontend** | Vue 3 (`<script setup>`), Vite, TypeScript, Vue Router, Pinia |
 | **UI & Styling** | Tailwind CSS v4, `@tailwindcss/typography`, `@headlessui/vue`, `lucide-vue-next` |
 | **SEO & Markdown** | `@unhead/vue`, `marked`, `dompurify` |
-| **Backend API** | Vercel Serverless Functions (`/api/*`) + JWT Auth (`jose`) |
-| **Database** | Neon PostgreSQL (`@neondatabase/serverless`) |
-| **Image Storage** | Vercel Blob Storage (`@vercel/blob`) |
+| **Backend API** | Vercel Serverless Functions (`/api/*`) + Node Production Server (`server.ts`) + JWT (`jose`) |
+| **Database** | Neon PostgreSQL (`@neondatabase/serverless`) & PostgreSQL (`pg`) |
+| **Image Storage** | Vercel Blob Storage (`@vercel/blob`) atau Volume Disk Docker (`/uploads/*`) |
 | **Package Manager** | `pnpm` |
 
 ---
@@ -55,7 +56,8 @@ los-siniestros/
 │   ├── auth/                # login.ts, logout.ts, session.ts
 │   ├── members/             # index.ts (GET/POST), [id].ts (GET/PUT/DELETE)
 │   ├── content.ts           # GET/PUT konten beranda & Join Modal
-│   └── upload.ts            # Upload gambar ke Vercel Blob Storage
+│   ├── health.ts            # Healthcheck endpoint (/api/health)
+│   └── upload.ts            # Upload gambar (Vercel Blob / Docker volume)
 ├── public/
 │   ├── images/              # logo-lst.webp, hero.webp
 │   ├── favicon.svg
@@ -71,8 +73,13 @@ los-siniestros/
 │   ├── types/content.ts
 │   ├── utils/               # imageCompress.ts, markdown.ts
 │   └── views/               # HomeView, MembersView, AdminLoginView, AdminDashboardView
+├── .dockerignore
 ├── .env.example             # Template environment variables
+├── docker-compose.yml       # Stack produksi App + PostgreSQL 16
+├── Dockerfile               # Multi-stage Docker build (Node 22 Alpine)
+├── server.ts                # Production HTTP server untuk Docker / VPS
 ├── vercel.json              # SPA rewrites & cache headers
+├── vite.api-plugin.ts
 ├── vite.config.ts           # Konfigurasi Vite + dev API middleware
 └── package.json
 ```
@@ -187,6 +194,84 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 4. Klik **Deploy** terlebih dahulu (atau hubungkan Storage Neon & Blob dulu), lalu lengkapi **Environment Variables** (`DATABASE_URL`, `BLOB_READ_WRITE_TOKEN`, `ADMIN_PASSWORD`, `JWT_SECRET`).
 5. Jika Environment Variables ditambahkan setelah deploy pertama, lakukan **Redeploy** dari tab **Deployments** agar variabel terbaru aktif.
 6. Akses halaman admin di `https://domain-kamu.vercel.app/admin/login` untuk mulai mengelola konten dan anggota kartel.
+
+---
+
+## 🐳 Panduan Deploy Production dengan Docker
+
+Selain Vercel, proyek ini sudah **production-ready untuk Docker / VPS** menggunakan multi-stage `Dockerfile` (berjalan dengan non-root user `node`, healthcheck `/api/health`, dan bundle server Node terkompilasi `dist-server/server.mjs`).
+
+### Opsi A — Docker Compose (`App + PostgreSQL 16`) *(Direkomendasikan untuk VPS)*
+
+Cocok jika kamu ingin menjalankan **website + database PostgreSQL + storage gambar** langsung di satu VPS tanpa perlu layanan eksternal berbayar.
+
+1. **Siapkan file `.env`:**
+   ```bash
+   cp .env.example .env
+   ```
+   Edit `.env` dan wajib isi minimal `ADMIN_PASSWORD` & `JWT_SECRET` (serta ganti `POSTGRES_PASSWORD`):
+   ```env
+   ADMIN_PASSWORD=PasswordAdminKuat123!
+   JWT_SECRET=isi_dengan_64_karakter_hex_acak
+   POSTGRES_USER=lst
+   POSTGRES_PASSWORD=PasswordDbKuat123!
+   POSTGRES_DB=lossiniestros
+   APP_PORT=3000
+   COOKIE_SECURE=false
+   ```
+   > 🔒 **Penting untuk HTTPS / Domain:**  
+   > Jika kamu memasang domain dengan HTTPS (via **Nginx**, **Caddy**, **Traefik**, atau **Cloudflare Tunnel**), ubah `COOKIE_SECURE=true` agar cookie sesi admin hanya dikirim melalui HTTPS.
+
+2. **Build & Jalankan Container:**
+   ```bash
+   docker compose up -d --build
+   ```
+
+3. **Cek Status & Healthcheck:**
+   ```bash
+   docker compose ps
+   docker compose logs -f app
+   ```
+   Jika status kedua service (`los-siniestros-db` dan `los-siniestros-app`) sudah **`healthy`**, buka:
+   - Website: `http://localhost:3000` (atau `http://IP-VPS:3000`)
+   - Healthcheck API: `http://localhost:3000/api/health`
+   - Admin Login: `http://localhost:3000/admin/login`
+
+4. **Perintah Operasional Harian (Docker Compose):**
+   ```bash
+   # Update & rebuild setelah tarik kode terbaru (git pull)
+   docker compose up -d --build
+
+   # Menghentikan container (data database & gambar tetap aman di volume)
+   docker compose down
+   ```
+
+---
+
+### Opsi B — Docker Standalone (`Dockerfile` + Neon Postgres Eksternal)
+
+Cocok jika kamu sudah memakai **Neon PostgreSQL** (dan opsional **Vercel Blob**) dan hanya ingin menjalankan container aplikasinya saja:
+
+1. **Build Image:**
+   ```bash
+   docker build -t los-siniestros:latest .
+   ```
+
+2. **Jalankan Container:**
+   ```bash
+   docker run -d \
+     --name los-siniestros \
+     --restart unless-stopped \
+     -p 3000:3000 \
+     -v lst_uploads:/app/data/uploads \
+     -e NODE_ENV=production \
+     -e DATABASE_URL="postgresql://user:pass@ep-xxxx.neon.tech/neondb?sslmode=require" \
+     -e ADMIN_PASSWORD="PasswordAdminKuat123!" \
+     -e JWT_SECRET="isi_dengan_64_karakter_hex_acak" \
+     -e COOKIE_SECURE="false" \
+     los-siniestros:latest
+   ```
+   > 💡 Jika ingin upload gambar disimpan ke Vercel Blob alih-alih volume disk `/app/data/uploads`, cukup tambahkan `-e BLOB_READ_WRITE_TOKEN="vercel_blob_rw_..."`.
 
 ---
 

@@ -31,7 +31,9 @@ async function handleFileChange(event: Event) {
     toast.success(
       res.storage === 'vercel-blob'
         ? 'Gambar diunggah ke Vercel Blob Storage.'
-        : 'Gambar berhasil diproses (mode lokal).'
+        : res.storage === 'docker-volume'
+          ? 'Gambar diunggah ke storage server.'
+          : 'Gambar berhasil diproses (mode lokal).'
     );
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Gagal mengunggah gambar.');

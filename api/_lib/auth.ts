@@ -4,10 +4,14 @@ import crypto from 'node:crypto';
 
 const COOKIE_NAME = 'lst_admin_session';
 
+function isProductionEnv(): boolean {
+  return Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production');
+}
+
 function getJwtSecret(): Uint8Array {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
-    if (process.env.VERCEL) {
+    if (isProductionEnv()) {
       throw new Error('JWT_SECRET environment variable is not configured.');
     }
     return new TextEncoder().encode('local-dev-jwt-secret-change-in-production');
@@ -18,7 +22,7 @@ function getJwtSecret(): Uint8Array {
 export function getExpectedAdminPassword(): string {
   const pwd = process.env.ADMIN_PASSWORD;
   if (!pwd) {
-    if (process.env.VERCEL) {
+    if (isProductionEnv()) {
       throw new Error('ADMIN_PASSWORD environment variable is not configured.');
     }
     return 'admin123';
@@ -51,8 +55,13 @@ export async function verifyAdminSession(req: VercelRequest): Promise<boolean> {
   }
 }
 
+function useSecureCookie(): boolean {
+  if (process.env.COOKIE_SECURE === 'true') return true;
+  if (process.env.COOKIE_SECURE === 'false') return false;
+  return Boolean(process.env.VERCEL);
+}
+
 export function setSessionCookie(res: VercelResponse, token: string): void {
-  const isProd = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production');
   const flags = [
     `${COOKIE_NAME}=${encodeURIComponent(token)}`,
     'Path=/',
@@ -60,14 +69,13 @@ export function setSessionCookie(res: VercelResponse, token: string): void {
     'SameSite=Lax',
     `Max-Age=${7 * 24 * 60 * 60}`,
   ];
-  if (isProd) flags.push('Secure');
+  if (useSecureCookie()) flags.push('Secure');
   res.setHeader('Set-Cookie', flags.join('; '));
 }
 
 export function clearSessionCookie(res: VercelResponse): void {
-  const isProd = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production');
   const flags = [`${COOKIE_NAME}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
-  if (isProd) flags.push('Secure');
+  if (useSecureCookie()) flags.push('Secure');
   res.setHeader('Set-Cookie', flags.join('; '));
 }
 
