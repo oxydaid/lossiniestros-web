@@ -51,6 +51,7 @@ export function collectSiteImageUrls(content: SiteContent): Set<string> {
     content.story?.chapter1?.imageUrl,
     content.story?.chapter2?.imageUrl,
     content.territory?.bgImageUrl,
+    content.seo?.ogImageUrl,
   ];
   return new Set(urls.filter((u): u is string => Boolean(u && u.trim())));
 }

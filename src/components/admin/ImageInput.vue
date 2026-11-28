@@ -1,17 +1,25 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { Link2, Loader2, Trash2, Upload } from 'lucide-vue-next';
 import { api } from '@/services/api';
 import { useToastStore } from '@/stores/toastStore';
+import type { ImageUploadPreset } from '@/utils/imageCompress';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiInput from '@/components/ui/UiInput.vue';
 import UiLabel from '@/components/ui/UiLabel.vue';
 
-const props = defineProps<{
-  modelValue: string;
-  label: string;
-  id?: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    modelValue: string;
+    label: string;
+    id?: string;
+    preset?: ImageUploadPreset;
+  }>(),
+  {
+    id: undefined,
+    preset: 'default',
+  }
+);
 
 const emit = defineEmits<{
   'update:modelValue': [value: string];
@@ -23,6 +31,13 @@ const uploading = ref(false);
 const deleting = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
 
+const isOpenGraph = computed(() => props.preset === 'opengraph');
+const acceptAttr = computed(() =>
+  isOpenGraph.value
+    ? 'image/jpeg,image/png,image/webp,image/avif'
+    : 'image/jpeg,image/png,image/webp,image/avif'
+);
+
 async function handleFileChange(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
@@ -30,15 +45,16 @@ async function handleFileChange(event: Event) {
 
   uploading.value = true;
   try {
-    const res = await api.uploadImage(file, props.modelValue);
+    const res = await api.uploadImage(file, props.modelValue, props.preset);
     emit('update:modelValue', res.url);
     const kb = Math.max(1, Math.round(res.compressedBytes / 1024));
+    const fmt = res.contentType === 'image/png' ? 'PNG' : res.contentType === 'image/jpeg' ? 'JPG' : 'WebP';
     toast.success(
       res.storage === 'vercel-blob'
-        ? `Gambar diunggah ke Vercel Blob (${kb} KB WebP).`
+        ? `Gambar diunggah ke Vercel Blob (${kb} KB ${fmt}).`
         : res.storage === 'docker-volume'
-          ? `Gambar diunggah ke storage server (${kb} KB WebP).`
-          : `Gambar berhasil diproses (${kb} KB WebP, mode lokal).`
+          ? `Gambar diunggah ke storage server (${kb} KB ${fmt}).`
+          : `Gambar berhasil diproses (${kb} KB ${fmt}, mode lokal).`
     );
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Gagal mengunggah gambar.');
@@ -103,7 +119,12 @@ async function handleClearImage() {
     </div>
 
     <div class="flex items-start gap-3">
-      <div class="w-20 h-20 rounded-md bg-dark border border-white/10 shrink-0 overflow-hidden flex items-center justify-center">
+      <div
+        :class="[
+          'rounded-md bg-dark border border-white/10 shrink-0 overflow-hidden flex items-center justify-center',
+          isOpenGraph ? 'w-32 h-20' : 'w-20 h-20',
+        ]"
+      >
         <img
           v-if="modelValue"
           :src="modelValue"
@@ -118,7 +139,7 @@ async function handleClearImage() {
           <input
             ref="fileInput"
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/avif"
+            :accept="acceptAttr"
             class="hidden"
             @change="handleFileChange"
           />
@@ -142,8 +163,13 @@ async function handleClearImage() {
               <span>Hapus Gambar</span>
             </UiButton>
           </div>
-          <p class="text-[10px] text-white/40 truncate">
-            JPG/PNG/WebP/AVIF (konversi WebP &le; 500 KB, gambar lama otomatis dihapus)
+          <p class="text-[10px] text-white/45 leading-relaxed">
+            <template v-if="isOpenGraph">
+              Otomatis dikonversi ke <strong>JPG &lt; 200 KB</strong> (maks 1200px) agar terbaca di WhatsApp, Discord, Facebook, Telegram &amp; X.
+            </template>
+            <template v-else>
+              JPG/PNG/WebP/AVIF (konversi WebP &le; 500 KB, gambar lama otomatis dihapus)
+            </template>
           </p>
         </div>
 
@@ -170,7 +196,12 @@ async function handleClearImage() {
             </UiButton>
           </div>
           <p class="text-[10px] text-white/40">
-            Tempel URL gambar eksternal atau URL hasil upload Vercel Blob.
+            <template v-if="isOpenGraph">
+              Gunakan URL gambar JPG/PNG (&lt; 200 KB, disarankan 1200×630) agar preview sosial media muncul optimal.
+            </template>
+            <template v-else>
+              Tempel URL gambar eksternal atau URL hasil upload Vercel Blob.
+            </template>
           </p>
         </div>
       </div>

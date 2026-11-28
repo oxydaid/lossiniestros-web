@@ -158,4 +158,16 @@ export interface SiteContent {
     discordLabel: string;
     discordUrl: string;
   };
+  seo: {
+    siteTitle: string;
+    metaDescription: string;
+    keywords: string;
+    canonicalBaseUrl: string;
+    ogTitle: string;
+    ogDescription: string;
+    ogSiteName: string;
+    ogImageUrl: string;
+    twitterCard: 'summary_large_image' | 'summary';
+    robotsIndex: boolean;
+  };
 }

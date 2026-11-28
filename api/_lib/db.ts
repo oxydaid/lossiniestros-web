@@ -257,6 +257,7 @@ function deepMergeContent(base: SiteContent, incoming: Partial<SiteContent>): Si
         : base.joinModal.requirements,
     },
     footer: { ...base.footer, ...(incoming.footer ?? {}) },
+    seo: { ...base.seo, ...(incoming.seo ?? {}) },
   };
 }
 

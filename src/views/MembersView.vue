@@ -9,14 +9,29 @@ import UiSelect, { type SelectOption } from '@/components/ui/UiSelect.vue';
 import type { Member } from '@/types/content';
 
 const siteStore = useSiteStore();
+const seo = computed(() => siteStore.content.seo);
+
+function resolveAbsoluteUrl(pathOrUrl: string): string {
+  if (!pathOrUrl) return '';
+  if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
+  const base = (
+    seo.value.canonicalBaseUrl ||
+    (typeof window !== 'undefined' ? window.location.origin : 'https://lossiniestros.vercel.app')
+  ).replace(/\/+$/, '');
+  return `${base}${pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`}`;
+}
 
 useSeoMeta({
   title: () => `Daftar Anggota — ${siteStore.content.brand.name}`,
   description: () =>
     `Daftar lengkap anggota, divisi, jabatan, dan biografi karakter In-Game ${siteStore.content.brand.name} di Vice Side Roleplay.`,
+  robots: () => (seo.value.robotsIndex ? 'index, follow' : 'noindex, nofollow'),
   ogTitle: () => `Members Roster — ${siteStore.content.brand.name}`,
   ogDescription: () =>
     `Telusuri seluruh struktur dan anggota ${siteStore.content.brand.name}.`,
+  ogSiteName: () => seo.value.ogSiteName || siteStore.content.brand.name,
+  ogImage: () => resolveAbsoluteUrl(seo.value.ogImageUrl || siteStore.content.hero.bgImageUrl),
+  twitterCard: () => seo.value.twitterCard || 'summary_large_image',
 });
 
 const members = ref<Member[]>([]);

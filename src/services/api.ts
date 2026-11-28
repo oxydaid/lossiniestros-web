@@ -6,7 +6,7 @@ import type {
   RankItem,
   SiteContent,
 } from '@/types/content';
-import { prepareImageForUpload } from '@/utils/imageCompress';
+import { prepareImageForUpload, type ImageUploadPreset } from '@/utils/imageCompress';
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -120,9 +120,10 @@ export const api = {
   },
   async uploadImage(
     file: File,
-    previousUrl?: string
-  ): Promise<{ url: string; storage: string; compressedBytes: number }> {
-    const prepared = await prepareImageForUpload(file);
+    previousUrl?: string,
+    preset: ImageUploadPreset = 'default'
+  ): Promise<{ url: string; storage: string; compressedBytes: number; contentType: string }> {
+    const prepared = await prepareImageForUpload(file, preset);
     const res = await request<{ url: string; storage: string }>('/api/upload', {
       method: 'POST',
       body: JSON.stringify({
@@ -130,9 +131,14 @@ export const api = {
         contentType: prepared.contentType,
         dataBase64: prepared.dataBase64,
         previousUrl,
+        preset,
       }),
     });
-    return { ...res, compressedBytes: prepared.compressedBytes };
+    return {
+      ...res,
+      compressedBytes: prepared.compressedBytes,
+      contentType: prepared.contentType,
+    };
   },
   deleteUploadedImage(url: string): Promise<{ deleted: boolean }> {
     return request<{ deleted: boolean }>('/api/upload', {

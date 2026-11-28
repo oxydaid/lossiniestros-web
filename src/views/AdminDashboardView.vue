@@ -3,13 +3,14 @@ import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useSeoMeta } from '@unhead/vue';
 import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessui/vue';
-import { ExternalLink, FileEdit, Layers, LogOut, Menu, Users, X } from 'lucide-vue-next';
+import { ExternalLink, FileEdit, Globe, Layers, LogOut, Menu, Users, X } from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/authStore';
 import { useSiteStore } from '@/stores/siteStore';
 import { useToastStore } from '@/stores/toastStore';
 import ContentEditorTab from '@/components/admin/ContentEditorTab.vue';
 import MembersCrudTab from '@/components/admin/MembersCrudTab.vue';
 import DivisionsRanksCrudTab from '@/components/admin/DivisionsRanksCrudTab.vue';
+import SeoSettingsTab from '@/components/admin/SeoSettingsTab.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 
 const router = useRouter();
@@ -22,7 +23,7 @@ useSeoMeta({
   robots: 'noindex, nofollow',
 });
 
-type AdminTab = 'content' | 'members' | 'org';
+type AdminTab = 'content' | 'members' | 'org' | 'seo';
 
 const activeTab = ref<AdminTab>('content');
 const sidebarOpen = ref(false);
@@ -32,6 +33,7 @@ const navItems = [
   { id: 'content', label: 'Konten & Gambar', icon: FileEdit },
   { id: 'members', label: 'Manajemen Anggota', icon: Users },
   { id: 'org', label: 'Divisi & Jabatan', icon: Layers },
+  { id: 'seo', label: 'SEO & Open Graph', icon: Globe },
 ] as const;
 
 function selectTab(tab: AdminTab) {
@@ -226,6 +228,7 @@ onMounted(() => {
           v-show="activeTab === 'org'"
           @updated="membersTabRef?.reload()"
         />
+        <SeoSettingsTab v-show="activeTab === 'seo'" />
       </div>
     </main>
   </div>

@@ -140,6 +140,21 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     discordLabel: 'Official Discord ↗',
     discordUrl: 'https://dsc.gg/lossiniestros',
   },
+  seo: {
+    siteTitle: 'Los Siniestros — LST | Vice Side',
+    metaDescription:
+      'Los Siniestros. Mexican Cartel originating from Sonora, Mexico. A new legacy begins in Vice Side Roleplay.',
+    keywords: 'Los Siniestros, LST, GTA SAMP Roleplay, Vice Side, Mexican Cartel, Faction Profile',
+    canonicalBaseUrl: 'https://lossiniestros.vercel.app',
+    ogTitle: 'LOS SINIESTROS — Mexican Cartel | Vice Side',
+    ogDescription:
+      'Power is built through discipline. Loyalty is our foundation. Legacy is our destination.',
+    ogSiteName: 'Los Siniestros',
+    ogImageUrl:
+      'https://images.unsplash.com/photo-1519608487953-e999c86e7455?q=80&w=1200&h=630&auto=format&fit=crop',
+    twitterCard: 'summary_large_image',
+    robotsIndex: true,
+  },
 };
 
 export const DEFAULT_MEMBERS: Member[] = [
