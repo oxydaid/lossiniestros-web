@@ -2,8 +2,8 @@ import { neon } from '@neondatabase/serverless';
 import { Pool } from 'pg';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { DEFAULT_MEMBERS, DEFAULT_SITE_CONTENT } from '../../src/data/defaultContent';
-import type { Member, MemberPayload, MemberStatus, PaginatedMembers, SiteContent } from '../../src/types/content';
+import { DEFAULT_MEMBERS, DEFAULT_SITE_CONTENT } from './defaults.js';
+import type { Member, MemberPayload, MemberStatus, PaginatedMembers, SiteContent } from '../../src/types/content.js';
 
 interface LocalDbShape {
   siteContent: SiteContent;

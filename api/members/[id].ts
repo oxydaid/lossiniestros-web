@@ -2,9 +2,9 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { del } from '@vercel/blob';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { requireAdmin } from '../_lib/auth';
-import { deleteMember, getMemberById, updateMember } from '../_lib/db';
-import type { MemberPayload, MemberStatus } from '../../src/types/content';
+import { requireAdmin } from '../_lib/auth.js';
+import { deleteMember, getMemberById, updateMember } from '../_lib/db.js';
+import type { MemberPayload, MemberStatus } from '../../src/types/content.js';
 
 const VALID_STATUSES: MemberStatus[] = ['Active', 'Inactive', 'Retired'];
 

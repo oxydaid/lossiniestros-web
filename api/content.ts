@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireAdmin } from './_lib/auth';
-import { getSiteContent, updateSiteContent } from './_lib/db';
-import type { SiteContent } from '../src/types/content';
+import { requireAdmin } from './_lib/auth.js';
+import { getSiteContent, updateSiteContent } from './_lib/db.js';
+import type { SiteContent } from '../src/types/content.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'GET') {

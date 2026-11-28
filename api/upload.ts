@@ -3,7 +3,7 @@ import { del, put } from '@vercel/blob';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { requireAdmin } from './_lib/auth';
+import { requireAdmin } from './_lib/auth.js';
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif']);
 const MAX_BYTES = 4 * 1024 * 1024; // 4 MB

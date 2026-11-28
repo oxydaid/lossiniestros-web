@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireAdmin } from '../_lib/auth';
-import { createMember, listMembers } from '../_lib/db';
-import type { MemberPayload, MemberStatus } from '../../src/types/content';
+import { requireAdmin } from '../_lib/auth.js';
+import { createMember, listMembers } from '../_lib/db.js';
+import type { MemberPayload, MemberStatus } from '../../src/types/content.js';
 
 const VALID_STATUSES: MemberStatus[] = ['Active', 'Inactive', 'Retired'];
 
