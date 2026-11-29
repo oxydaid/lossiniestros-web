@@ -37,7 +37,8 @@ function handlePointerDownOutside(event: Event) {
   const target = event.target as HTMLElement | null;
   if (
     target?.closest('[data-reka-popper-content-wrapper]') ||
-    target?.closest('[role="listbox"]')
+    target?.closest('[role="listbox"]') ||
+    target?.closest('[data-toast-container]')
   ) {
     event.preventDefault();
   }

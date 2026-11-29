@@ -59,25 +59,28 @@ const selectedMember = ref<Member | null>(null);
                 decoding="async"
                 class="w-full h-full object-cover grayscale group-hover:grayscale-0 group-hover:scale-105 transition duration-700"
               />
-              <div class="absolute inset-0 image-overlay" />
+              <div
+                class="absolute inset-0 pointer-events-none"
+                style="background: linear-gradient(0deg, rgba(23, 22, 20, 0.96) 0%, rgba(23, 22, 20, 0.72) 42%, rgba(23, 22, 20, 0.12) 100%);"
+              />
 
-              <span class="absolute top-4 left-4 text-[9px] tracking-widest text-gold">
+              <span class="absolute top-2.5 left-2.5 sm:top-4 sm:left-4 px-1.5 py-0.5 bg-dark/75 backdrop-blur-xs border border-gold/30 text-[9px] tracking-widest text-gold">
                 {{ String(index + 1).padStart(2, '0') }}
               </span>
 
-              <div class="absolute bottom-5 left-4 right-4">
-                <p class="text-[8px] sm:text-[9px] tracking-[.2em] text-gold uppercase">
+              <div class="absolute bottom-3 left-3 right-3 sm:bottom-5 sm:left-4 sm:right-4">
+                <p class="text-[8px] sm:text-[9px] tracking-[.14em] sm:tracking-[.2em] text-gold uppercase truncate">
                   {{ member.division }}
                 </p>
-                <h3 class="font-heading text-2xl sm:text-3xl font-bold uppercase mt-1 text-cream">
+                <h3 class="font-heading text-lg sm:text-2xl lg:text-[26px] font-bold uppercase mt-0.5 leading-[1.05] text-cream line-clamp-2 break-words">
                   {{ member.rank }}
                 </h3>
-                <p class="text-[11px] text-white/60 mt-0.5 truncate">{{ member.ic_name }}</p>
+                <p class="text-[10px] sm:text-xs text-white/75 mt-1 truncate">{{ member.ic_name }}</p>
               </div>
             </div>
           </button>
 
-          <p class="text-white/45 text-[10px] sm:text-xs mt-3 leading-5">
+          <p class="text-white/50 text-[10px] sm:text-xs mt-2.5 leading-snug line-clamp-2">
             {{ member.ic_name }} — {{ member.rank }}
           </p>
         </article>

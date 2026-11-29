@@ -7,9 +7,12 @@ const toast = useToastStore();
 
 <template>
   <div
+    data-toast-container
     aria-live="polite"
     aria-atomic="true"
-    class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none"
+    class="fixed bottom-5 right-5 z-[90] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none"
+    @pointerdown.stop
+    @mousedown.stop
   >
     <TransitionGroup
       enter-active-class="transition duration-200 ease-out"
