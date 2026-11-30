@@ -2,10 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "installCommand": "pnpm install",
-  "buildCommand": "pnpm build",
+  "buildCommand": "pnpm build && node -e \"require('node:fs').renameSync('dist/index.html', 'dist/_app.html')\"",
   "functions": {
     "api/render.ts": {
-      "includeFiles": "dist/index.html"
+      "includeFiles": "dist/_app.html"
     }
   },
   "rewrites": [
@@ -16,6 +16,10 @@
     {
       "source": "/api/ranks/:id",
       "destination": "/api/ranks?id=:id"
+    },
+    {
+      "source": "/",
+      "destination": "/api/render?path=/"
     },
     {
       "source": "/((?!api/|assets/|images/|uploads/|robots\\.txt|sitemap\\.xml|favicon\\.svg).*)",

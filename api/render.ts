@@ -11,6 +11,7 @@ let cachedTemplate: string | null = null;
 async function getHtmlTemplate(): Promise<string> {
   if (cachedTemplate) return cachedTemplate;
   const candidates = [
+    path.resolve(process.cwd(), 'dist', '_app.html'),
     path.resolve(process.cwd(), 'dist', 'index.html'),
     path.resolve(process.cwd(), 'index.html'),
   ];
