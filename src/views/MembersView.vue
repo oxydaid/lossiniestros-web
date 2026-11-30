@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { useSeoMeta } from '@unhead/vue';
-import { ChevronLeft, ChevronRight, Search, Shield, Users, X } from 'lucide-vue-next';
+import { ChevronLeft, ChevronRight, Layers, Search, Shield, Users, X } from 'lucide-vue-next';
 import { api } from '@/services/api';
 import { useSiteStore } from '@/stores/siteStore';
 import MemberDetailModal from '@/components/members/MemberDetailModal.vue';
 import UiSelect, { type SelectOption } from '@/components/ui/UiSelect.vue';
 import type { Member } from '@/types/content';
 
+const route = useRoute();
 const siteStore = useSiteStore();
 const seo = computed(() => siteStore.content.seo);
 
@@ -42,7 +44,11 @@ const totalPages = ref(1);
 const limit = 8;
 
 const search = ref('');
-const selectedDivision = ref('ALL');
+const selectedDivision = ref(
+  typeof route.query.division === 'string' && route.query.division.trim()
+    ? route.query.division.trim()
+    : 'ALL'
+);
 const selectedStatus = ref('ALL');
 const loading = ref(true);
 const errorMessage = ref('');
@@ -139,10 +145,19 @@ onMounted(fetchMembers);
           </h1>
         </div>
 
-        <p class="text-white/55 text-sm leading-7 max-w-md">
-          Daftar lengkap personel {{ siteStore.content.brand.name }}. Klik kartu anggota untuk membaca
-          jabatan, divisi, dan biografi karakter In-Game.
-        </p>
+        <div class="flex flex-col md:items-end gap-4">
+          <p class="text-white/55 text-sm leading-7 max-w-md md:text-right">
+            Daftar lengkap personel {{ siteStore.content.brand.name }}. Klik kartu anggota untuk membaca
+            jabatan, divisi, dan biografi karakter In-Game.
+          </p>
+          <RouterLink
+            to="/structure"
+            class="inline-flex items-center gap-2 border border-gold/60 px-5 py-2.5 text-[10px] tracking-[.2em] uppercase text-gold hover:bg-gold hover:text-dark transition w-fit"
+          >
+            <Layers class="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Lihat Divisi &amp; Jabatan</span>
+          </RouterLink>
+        </div>
       </div>
 
       <!-- Search & Filter Toolbar -->

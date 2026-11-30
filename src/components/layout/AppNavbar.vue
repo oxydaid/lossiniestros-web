@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessui/vue';
-import { BookOpen, Compass, Home, MapPin, Menu, Shield, Users, X } from 'lucide-vue-next';
+import { BookOpen, Compass, Home, Layers, MapPin, Menu, Shield, Users, X } from 'lucide-vue-next';
 import { useSiteStore } from '@/stores/siteStore';
 
 const route = useRoute();
@@ -92,6 +92,13 @@ function handleJoinClick() {
         <RouterLink to="/#story" class="hover:text-gold transition whitespace-nowrap">Our Story</RouterLink>
         <RouterLink to="/#command" class="hover:text-gold transition whitespace-nowrap">High Command</RouterLink>
         <RouterLink to="/#territory" class="hover:text-gold transition whitespace-nowrap">Territory</RouterLink>
+        <RouterLink
+          to="/structure"
+          class="hover:text-gold transition whitespace-nowrap"
+          active-class="text-gold font-semibold"
+        >
+          Structure
+        </RouterLink>
         <RouterLink
           to="/members"
           class="hover:text-gold transition whitespace-nowrap"
@@ -208,6 +215,14 @@ function handleJoinClick() {
                 >
                   <MapPin class="w-4 h-4 text-gold" aria-hidden="true" />
                   <span>Territory</span>
+                </RouterLink>
+                <RouterLink
+                  to="/structure"
+                  class="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-white/5 hover:text-gold transition"
+                  active-class="bg-gold/15 text-gold font-semibold"
+                >
+                  <Layers class="w-4 h-4 text-gold" aria-hidden="true" />
+                  <span>Divisi &amp; Jabatan</span>
                 </RouterLink>
                 <RouterLink
                   to="/members"

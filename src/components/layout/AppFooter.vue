@@ -51,6 +51,12 @@ const footer = computed(() => siteStore.content.footer);
 
         <div class="flex items-center gap-6">
           <RouterLink
+            to="/structure"
+            class="text-[9px] text-white/40 hover:text-gold tracking-widest uppercase transition"
+          >
+            Divisions &amp; Ranks
+          </RouterLink>
+          <RouterLink
             to="/members"
             class="text-[9px] text-white/40 hover:text-gold tracking-widest uppercase transition"
           >
