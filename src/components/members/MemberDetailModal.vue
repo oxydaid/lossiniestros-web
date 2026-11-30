@@ -67,31 +67,33 @@ const statusBadgeClass = computed(() => {
               class="w-full max-w-3xl bg-surface border border-gold/25 shadow-2xl overflow-hidden text-left"
             >
               <div class="grid md:grid-cols-12">
-                <!-- Portrait -->
-                <div class="md:col-span-5 relative bg-dark min-h-[280px] sm:min-h-[340px]">
-                  <img
-                    :src="member.avatar_url"
-                    :alt="`Foto karakter ${member.ic_name}`"
-                    class="w-full h-full object-cover"
-                  />
-                  <div class="absolute inset-0 image-overlay" />
+                <!-- Portrait (consistent 3:4 formal aspect ratio) -->
+                <div class="md:col-span-5 bg-dark flex items-start justify-center">
+                  <div class="relative w-full aspect-[3/4] overflow-hidden bg-dark">
+                    <img
+                      :src="member.avatar_url"
+                      :alt="`Foto karakter ${member.ic_name}`"
+                      class="w-full h-full object-cover object-top"
+                    />
+                    <div class="absolute inset-0 image-overlay" />
 
-                  <div class="absolute top-4 left-4 flex flex-wrap gap-2">
-                    <span
-                      v-if="member.is_high_command"
-                      class="inline-flex items-center gap-1 px-2.5 py-1 bg-gold text-dark text-[9px] font-bold tracking-[.2em] uppercase"
-                    >
-                      <Shield class="w-3 h-3" aria-hidden="true" />
-                      High Command
-                    </span>
-                    <span
-                      :class="[
-                        'inline-flex items-center px-2.5 py-1 border text-[9px] tracking-[.2em] uppercase',
-                        statusBadgeClass,
-                      ]"
-                    >
-                      {{ member.status }}
-                    </span>
+                    <div class="absolute top-4 left-4 flex flex-wrap gap-2">
+                      <span
+                        v-if="member.is_high_command"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 bg-gold text-dark text-[9px] font-bold tracking-[.2em] uppercase"
+                      >
+                        <Shield class="w-3 h-3" aria-hidden="true" />
+                        High Command
+                      </span>
+                      <span
+                        :class="[
+                          'inline-flex items-center px-2.5 py-1 border text-[9px] tracking-[.2em] uppercase',
+                          statusBadgeClass,
+                        ]"
+                      >
+                        {{ member.status }}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
