@@ -14,7 +14,10 @@ import memberIdHandler from './api/members/[id]';
 import divisionsHandler from './api/divisions';
 import ranksHandler from './api/ranks';
 import uploadHandler from './api/upload';
-import { closeDatabase } from './api/_lib/db';
+import { closeDatabase, getSiteContent } from './api/_lib/db';
+import { DEFAULT_SITE_CONTENT } from './api/_lib/defaults';
+import { injectSeoIntoHtml } from './api/_lib/og';
+import type { SiteContent } from './src/types/content';
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -205,21 +208,35 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // Serve built Vite assets
-    const requestedPath = pathname === '/' ? '/index.html' : pathname;
-    const safeDistFile = path.resolve(DIST_DIR, requestedPath.replace(/^\/+/, ''));
-    if (safeDistFile.startsWith(DIST_DIR) && existsSync(safeDistFile)) {
-      const cache = pathname.startsWith('/assets/')
-        ? 'public, max-age=31536000, immutable'
-        : pathname.startsWith('/images/')
-          ? 'public, max-age=86400'
-          : 'no-cache';
-      if (await serveFile(res, safeDistFile, cache)) return;
+    // Serve built Vite static assets (skip index.html so SPA routes receive dynamic Open Graph tags)
+    if (pathname !== '/' && pathname !== '/index.html') {
+      const safeDistFile = path.resolve(DIST_DIR, pathname.replace(/^\/+/, ''));
+      if (safeDistFile.startsWith(DIST_DIR) && existsSync(safeDistFile)) {
+        const cache = pathname.startsWith('/assets/')
+          ? 'public, max-age=31536000, immutable'
+          : pathname.startsWith('/images/')
+            ? 'public, max-age=86400'
+            : 'no-cache';
+        if (await serveFile(res, safeDistFile, cache)) return;
+      }
     }
 
-    // SPA History Fallback
+    // SPA History Fallback with dynamic Open Graph meta injection
     const indexPath = path.join(DIST_DIR, 'index.html');
-    if (await serveFile(res, indexPath, 'no-cache')) return;
+    if (existsSync(indexPath)) {
+      const [template, content] = await Promise.all([
+        fs.readFile(indexPath, 'utf8'),
+        getSiteContent().catch((): SiteContent => structuredClone(DEFAULT_SITE_CONTENT)),
+      ]);
+      const protoHeader = String(req.headers['x-forwarded-proto'] ?? 'http').split(',')[0].trim();
+      const hostHeader = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? 'localhost').split(',')[0].trim();
+      const html = injectSeoIntoHtml(template, content, pathname, `${protoHeader}://${hostHeader}`);
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.end(html);
+      return;
+    }
 
     res.statusCode = 500;
     res.end('Frontend build (dist/index.html) not found.');

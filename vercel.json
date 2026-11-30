@@ -3,6 +3,11 @@
   "framework": "vite",
   "installCommand": "pnpm install",
   "buildCommand": "pnpm build",
+  "functions": {
+    "api/render.ts": {
+      "includeFiles": "dist/index.html"
+    }
+  },
   "rewrites": [
     {
       "source": "/api/divisions/:id",
@@ -13,8 +18,8 @@
       "destination": "/api/ranks?id=:id"
     },
     {
-      "source": "/((?!api/|assets/|images/|robots\\.txt|sitemap\\.xml|favicon\\.svg).*)",
-      "destination": "/index.html"
+      "source": "/((?!api/|assets/|images/|uploads/|robots\\.txt|sitemap\\.xml|favicon\\.svg).*)",
+      "destination": "/api/render?path=/$1"
     }
   ],
   "headers": [
