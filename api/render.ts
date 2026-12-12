@@ -54,9 +54,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
+    let usedFallback = false;
     const [template, content] = await Promise.all([
       getHtmlTemplate(),
-      getSiteContent().catch((): SiteContent => structuredClone(DEFAULT_SITE_CONTENT)),
+      getSiteContent().catch((): SiteContent => {
+        usedFallback = true;
+        return structuredClone(DEFAULT_SITE_CONTENT);
+      }),
     ]);
 
     const html = injectSeoIntoHtml(
@@ -67,7 +71,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     );
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+    // A database hiccup must not pin default meta tags in the CDN.
+    res.setHeader(
+      'Cache-Control',
+      usedFallback ? 'no-store' : 'public, max-age=0, s-maxage=60, stale-while-revalidate=300'
+    );
     return res.status(200).send(req.method === 'HEAD' ? '' : html);
   } catch (err) {
     return res.status(500).send(

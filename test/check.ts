@@ -66,6 +66,27 @@ test('cleanup: needs the cron secret and a database', async () => {
   delete process.env.BLOB_READ_WRITE_TOKEN;
 });
 
+test('render: CDN caches real content, not the fallback', async () => {
+  const render = (await import('../api/render')).default;
+  const cacheControl = async () => {
+    let value = '';
+    const res = {
+      setHeader(name: string, v: string) { if (name === 'Cache-Control') value = v; },
+      status() { return res; },
+      send() { return res; },
+    };
+    await render(
+      { method: 'GET', headers: {}, query: { path: '/' } } as unknown as VercelRequest,
+      res as unknown as VercelResponse
+    );
+    return value;
+  };
+  await fs.rm(dbFile, { force: true });
+  assert.match(await cacheControl(), /s-maxage=60/);
+  await fs.writeFile(dbFile, '{ broken');
+  assert.equal(await cacheControl(), 'no-store');
+});
+
 test('upload: extension follows content type', async () => {
   const cookies = { lst_admin_session: await signAdminToken() };
   const res = await call(upload, {
