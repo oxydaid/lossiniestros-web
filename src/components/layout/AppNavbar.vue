@@ -1,8 +1,17 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessui/vue';
-import { BookOpen, Compass, Home, Layers, MapPin, Menu, Shield, Users, X } from 'lucide-vue-next';
+import {
+  Dialog,
+  DialogPanel,
+  Menu as DropdownMenu,
+  MenuButton,
+  MenuItem,
+  MenuItems,
+  TransitionChild,
+  TransitionRoot,
+} from '@headlessui/vue';
+import { BookOpen, ChevronDown, Compass, Home, Layers, MapPin, Menu, Shield, Users, X } from 'lucide-vue-next';
 import { useSiteStore } from '@/stores/siteStore';
 
 const route = useRoute();
@@ -12,6 +21,26 @@ const isScrolled = ref(false);
 
 const brand = computed(() => siteStore.content.brand);
 const isHome = computed(() => route.path === '/');
+
+// Grouped so new pages do not widen the desktop bar.
+const navGroups = [
+  {
+    label: 'Profil',
+    links: [
+      { to: '/#identity', label: 'Identity' },
+      { to: '/#story', label: 'Our Story' },
+      { to: '/#command', label: 'High Command' },
+      { to: '/#territory', label: 'Territory' },
+    ],
+  },
+  {
+    label: 'Organisasi',
+    links: [
+      { to: '/structure', label: 'Divisi & Jabatan' },
+      { to: '/members', label: 'Members' },
+    ],
+  },
+];
 
 function handleScroll() {
   isScrolled.value = window.scrollY > 24;
@@ -87,25 +116,33 @@ function handleJoinClick() {
       </RouterLink>
 
       <!-- Desktop Navigation -->
-      <div class="hidden md:flex items-center gap-5 lg:gap-7 text-[10px] lg:text-[11px] tracking-[.18em] uppercase text-white/65">
-        <RouterLink to="/#identity" class="hover:text-gold transition whitespace-nowrap">Identity</RouterLink>
-        <RouterLink to="/#story" class="hover:text-gold transition whitespace-nowrap">Our Story</RouterLink>
-        <RouterLink to="/#command" class="hover:text-gold transition whitespace-nowrap">High Command</RouterLink>
-        <RouterLink to="/#territory" class="hover:text-gold transition whitespace-nowrap">Territory</RouterLink>
-        <RouterLink
-          to="/structure"
-          class="hover:text-gold transition whitespace-nowrap"
-          active-class="text-gold font-semibold"
-        >
-          Structure
-        </RouterLink>
-        <RouterLink
-          to="/members"
-          class="hover:text-gold transition whitespace-nowrap"
-          active-class="text-gold font-semibold"
-        >
-          Members
-        </RouterLink>
+      <div class="hidden md:flex items-center gap-7 text-[11px] tracking-[.18em] uppercase text-white/65">
+        <DropdownMenu v-for="group in navGroups" :key="group.label" as="div" class="relative">
+          <MenuButton
+            :class="[
+              'flex items-center gap-1.5 py-2 uppercase tracking-[.18em] hover:text-gold transition cursor-pointer',
+              group.links.some((l) => l.to === route.path) ? 'text-gold font-semibold' : '',
+            ]"
+          >
+            {{ group.label }}
+            <ChevronDown class="w-3 h-3" aria-hidden="true" />
+          </MenuButton>
+          <MenuItems
+            class="absolute left-1/2 -translate-x-1/2 mt-2 min-w-48 bg-surface border border-gold/25 py-1.5 shadow-2xl focus:outline-none"
+          >
+            <MenuItem v-for="link in group.links" :key="link.to" v-slot="{ active }">
+              <RouterLink
+                :to="link.to"
+                :class="[
+                  'block px-4 py-2.5 whitespace-nowrap transition',
+                  active ? 'bg-gold/15 text-gold' : 'text-white/75',
+                ]"
+              >
+                {{ link.label }}
+              </RouterLink>
+            </MenuItem>
+          </MenuItems>
+        </DropdownMenu>
       </div>
 
       <div class="flex items-center gap-2.5 shrink-0">
@@ -180,7 +217,7 @@ function handleJoinClick() {
                 </button>
               </div>
 
-              <nav aria-label="Mobile Navigation" class="flex-1 p-4 space-y-1.5 text-xs tracking-[.18em] uppercase text-white/80">
+              <nav aria-label="Mobile Navigation" class="flex-1 overflow-y-auto p-4 space-y-1.5 text-xs tracking-[.18em] uppercase text-white/80">
                 <RouterLink
                   to="/"
                   class="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-white/5 hover:text-gold transition"
