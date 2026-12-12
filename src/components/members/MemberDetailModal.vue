@@ -64,15 +64,15 @@ const statusBadgeClass = computed(() => {
           >
             <DialogPanel
               v-if="member"
-              class="w-full max-w-3xl bg-surface border border-gold/25 shadow-2xl overflow-hidden text-left"
+              class="w-full max-w-5xl md:h-[min(620px,86vh)] bg-surface border border-gold/25 shadow-2xl overflow-hidden text-left"
             >
-              <div class="grid md:grid-cols-12">
-                <!-- Portrait -->
-                <div class="md:col-span-5 relative bg-dark min-h-[280px] sm:min-h-[340px]">
+              <div class="grid md:grid-cols-12 md:h-full">
+                <!-- Portrait (full bleed, consistent modal dimensions on desktop) -->
+                <div class="md:col-span-5 relative bg-dark aspect-[3/4] md:aspect-auto md:h-full overflow-hidden">
                   <img
                     :src="member.avatar_url"
                     :alt="`Foto karakter ${member.ic_name}`"
-                    class="w-full h-full object-cover"
+                    class="w-full h-full object-cover object-top"
                   />
                   <div class="absolute inset-0 image-overlay" />
 
@@ -96,15 +96,15 @@ const statusBadgeClass = computed(() => {
                 </div>
 
                 <!-- Details & Biography -->
-                <div class="md:col-span-7 p-6 sm:p-8 flex flex-col max-h-[80vh] overflow-y-auto">
-                  <div class="flex items-start justify-between gap-4 border-b border-white/10 pb-5">
+                <div class="md:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col md:h-full md:min-h-0">
+                  <div class="shrink-0 flex items-start justify-between gap-4 border-b border-white/10 pb-5">
                     <div>
                       <p class="text-[10px] tracking-[.3em] text-gold uppercase">
                         Dossier / In-Game Character
                       </p>
                       <DialogTitle
                         as="h2"
-                        class="font-heading text-3xl sm:text-4xl font-bold uppercase tracking-wide text-cream mt-1"
+                        class="font-heading text-3xl sm:text-4xl lg:text-5xl font-bold uppercase tracking-wide text-cream mt-1"
                       >
                         {{ member.ic_name }}
                       </DialogTitle>
@@ -120,38 +120,40 @@ const statusBadgeClass = computed(() => {
                     </button>
                   </div>
 
-                  <!-- Rank & Division Metadata -->
-                  <div class="grid grid-cols-2 gap-4 py-5 border-b border-white/10">
-                    <div class="bg-dark/50 border border-white/5 p-3.5">
-                      <p class="text-[9px] tracking-[.25em] text-white/45 uppercase flex items-center gap-1.5">
-                        <Award class="w-3.5 h-3.5 text-gold" aria-hidden="true" />
-                        Jabatan Kartel
-                      </p>
-                      <p class="font-heading text-xl uppercase text-gold mt-1">
-                        {{ member.rank }}
-                      </p>
+                  <div class="md:flex-1 md:overflow-y-auto md:pr-2">
+                    <!-- Rank & Division Metadata -->
+                    <div class="grid grid-cols-2 gap-4 py-5 border-b border-white/10">
+                      <div class="bg-dark/50 border border-white/5 p-4">
+                        <p class="text-[9px] tracking-[.25em] text-white/45 uppercase flex items-center gap-1.5">
+                          <Award class="w-3.5 h-3.5 text-gold" aria-hidden="true" />
+                          Jabatan Kartel
+                        </p>
+                        <p class="font-heading text-xl sm:text-2xl uppercase text-gold mt-1">
+                          {{ member.rank }}
+                        </p>
+                      </div>
+
+                      <div class="bg-dark/50 border border-white/5 p-4">
+                        <p class="text-[9px] tracking-[.25em] text-white/45 uppercase flex items-center gap-1.5">
+                          <Layers class="w-3.5 h-3.5 text-gold" aria-hidden="true" />
+                          Divisi
+                        </p>
+                        <p class="font-heading text-xl sm:text-2xl uppercase text-cream mt-1">
+                          {{ member.division }}
+                        </p>
+                      </div>
                     </div>
 
-                    <div class="bg-dark/50 border border-white/5 p-3.5">
-                      <p class="text-[9px] tracking-[.25em] text-white/45 uppercase flex items-center gap-1.5">
-                        <Layers class="w-3.5 h-3.5 text-gold" aria-hidden="true" />
-                        Divisi
+                    <!-- Biography rendered with @tailwindcss/typography -->
+                    <div class="pt-5">
+                      <p class="text-[10px] tracking-[.25em] text-white/45 uppercase mb-3">
+                        Keterangan &amp; Biografi IC
                       </p>
-                      <p class="font-heading text-xl uppercase text-cream mt-1">
-                        {{ member.division }}
-                      </p>
+                      <div
+                        class="prose prose-sm sm:prose-base prose-invert prose-cartel max-w-none leading-relaxed"
+                        v-html="renderedBio"
+                      />
                     </div>
-                  </div>
-
-                  <!-- Biography rendered with @tailwindcss/typography -->
-                  <div class="pt-5">
-                    <p class="text-[10px] tracking-[.25em] text-white/45 uppercase mb-3">
-                      Keterangan &amp; Biografi IC
-                    </p>
-                    <div
-                      class="prose prose-sm prose-invert prose-cartel max-w-none leading-relaxed"
-                      v-html="renderedBio"
-                    />
                   </div>
                 </div>
               </div>
