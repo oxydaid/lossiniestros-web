@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onMounted } from 'vue';
 import { Plus, RotateCcw, Save, Trash2 } from 'lucide-vue-next';
 import { DEFAULT_SITE_CONTENT } from '@/data/defaultContent';
 import { useSiteStore } from '@/stores/siteStore';
@@ -61,6 +61,14 @@ function resetToDefault() {
   toast.show('Form dikembalikan ke template default (klik Simpan untuk menerapkan).', 'info');
 }
 
+onMounted(async () => {
+  try {
+    await siteStore.loadFreshContent();
+  } catch {
+    toast.error('Gagal memuat data terbaru. Muat ulang halaman sebelum menyimpan.');
+  }
+});
+
 async function handleSave() {
   saving.value = true;
   try {
@@ -108,7 +116,7 @@ async function handleSave() {
           <span>Reset Default</span>
         </UiButton>
 
-        <UiButton type="submit" size="sm" :disabled="saving">
+        <UiButton type="submit" size="sm" :disabled="saving || !siteStore.contentFresh">
           <Save class="w-3.5 h-3.5" aria-hidden="true" />
           <span>{{ saving ? 'Menyimpan...' : 'Simpan Perubahan' }}</span>
         </UiButton>

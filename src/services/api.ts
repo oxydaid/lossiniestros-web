@@ -150,7 +150,6 @@ export const api = {
   },
   async uploadImage(
     file: File,
-    previousUrl?: string,
     preset: ImageUploadPreset = 'default'
   ): Promise<{ url: string; storage: string; compressedBytes: number; contentType: string }> {
     const prepared = await prepareImageForUpload(file, preset);
@@ -160,7 +159,6 @@ export const api = {
         filename: prepared.filename,
         contentType: prepared.contentType,
         dataBase64: prepared.dataBase64,
-        previousUrl,
         preset,
       }),
     });
@@ -169,12 +167,6 @@ export const api = {
       compressedBytes: prepared.compressedBytes,
       contentType: prepared.contentType,
     };
-  },
-  deleteUploadedImage(url: string): Promise<{ deleted: boolean }> {
-    return request<{ deleted: boolean }>('/api/upload', {
-      method: 'DELETE',
-      body: JSON.stringify({ url }),
-    });
   },
   getSession(): Promise<SessionInfo> {
     return request<SessionInfo>('/api/auth/session', undefined, true);

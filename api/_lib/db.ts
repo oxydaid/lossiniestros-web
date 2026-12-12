@@ -1,5 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { Pool } from 'pg';
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { DEFAULT_DIVISIONS, DEFAULT_MEMBERS, DEFAULT_RANKS, DEFAULT_SITE_CONTENT } from './defaults.js';
@@ -90,7 +91,9 @@ async function readLocalDb(): Promise<LocalDbShape> {
     }
     if (dirty) await writeLocalDb(parsed);
     return parsed;
-  } catch {
+  } catch (err) {
+    // Only a missing file means "seed it"; a corrupt one must not be overwritten.
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
     const initial: LocalDbShape = {
       siteContent: structuredClone(DEFAULT_SITE_CONTENT),
       members: structuredClone(DEFAULT_MEMBERS),
@@ -107,7 +110,10 @@ async function readLocalDb(): Promise<LocalDbShape> {
 
 async function writeLocalDb(data: LocalDbShape): Promise<void> {
   await fs.mkdir(path.dirname(LOCAL_DB_PATH), { recursive: true });
-  await fs.writeFile(LOCAL_DB_PATH, JSON.stringify(data, null, 2), 'utf8');
+  // shortcut: atomic rename, no write lock; use DATABASE_URL if several admins edit at once.
+  const tmp = `${LOCAL_DB_PATH}.${crypto.randomUUID()}.tmp`;
+  await fs.writeFile(tmp, JSON.stringify(data, null, 2), 'utf8');
+  await fs.rename(tmp, LOCAL_DB_PATH);
 }
 
 export async function ensureSchemaAndSeed(): Promise<void> {
@@ -671,19 +677,21 @@ export async function updateDivision(id: number, payload: Omit<DivisionItem, 'id
   }
 
   await ensureSchemaAndSeed();
-  const prevRows = await sql`SELECT name FROM divisions WHERE id = ${id} LIMIT 1`;
-  if (prevRows.length === 0) return null;
-  const oldName = String(prevRows[0].name);
-
+  // One statement so the rename and the members update succeed or fail together.
   const rows = await sql`
-    UPDATE divisions
-    SET name = ${payload.name}, description = ${payload.description}, display_order = ${payload.display_order}, updated_at = NOW()
-    WHERE id = ${id}
-    RETURNING id, name, description, display_order
+    WITH prev AS (SELECT name FROM divisions WHERE id = ${id}),
+    upd AS (
+      UPDATE divisions SET name = ${payload.name}, description = ${payload.description}, display_order = ${payload.display_order}, updated_at = NOW()
+      WHERE id = ${id}
+      RETURNING id, name, description, display_order
+    ),
+    moved AS (
+      UPDATE members SET division = ${payload.name}, updated_at = NOW()
+      WHERE division = (SELECT name FROM prev) AND division <> ${payload.name} AND EXISTS (SELECT 1 FROM upd)
+    )
+    SELECT id, name, description, display_order FROM upd
   `;
-  if (oldName !== payload.name) {
-    await sql`UPDATE members SET division = ${payload.name}, updated_at = NOW() WHERE division = ${oldName}`;
-  }
+  if (rows.length === 0) return null;
   const r = rows[0];
   return {
     id: Number(r.id),
@@ -784,19 +792,21 @@ export async function updateRank(id: number, payload: Omit<RankItem, 'id'>): Pro
   }
 
   await ensureSchemaAndSeed();
-  const prevRows = await sql`SELECT name FROM ranks WHERE id = ${id} LIMIT 1`;
-  if (prevRows.length === 0) return null;
-  const oldName = String(prevRows[0].name);
-
+  // One statement so the rename and the members update succeed or fail together.
   const rows = await sql`
-    UPDATE ranks
-    SET name = ${payload.name}, hierarchy_level = ${payload.hierarchy_level}, description = ${payload.description}, updated_at = NOW()
-    WHERE id = ${id}
-    RETURNING id, name, hierarchy_level, description
+    WITH prev AS (SELECT name FROM ranks WHERE id = ${id}),
+    upd AS (
+      UPDATE ranks SET name = ${payload.name}, hierarchy_level = ${payload.hierarchy_level}, description = ${payload.description}, updated_at = NOW()
+      WHERE id = ${id}
+      RETURNING id, name, hierarchy_level, description
+    ),
+    moved AS (
+      UPDATE members SET rank = ${payload.name}, updated_at = NOW()
+      WHERE rank = (SELECT name FROM prev) AND rank <> ${payload.name} AND EXISTS (SELECT 1 FROM upd)
+    )
+    SELECT id, name, hierarchy_level, description FROM upd
   `;
-  if (oldName !== payload.name) {
-    await sql`UPDATE members SET rank = ${payload.name}, updated_at = NOW() WHERE rank = ${oldName}`;
-  }
+  if (rows.length === 0) return null;
   const r = rows[0];
   return {
     id: Number(r.id),

@@ -3,6 +3,8 @@ import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { URL } from 'node:url';
+import { gzip } from 'node:zlib';
+import { promisify } from 'node:util';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 import healthHandler from './api/health';
@@ -39,6 +41,9 @@ const MIME_TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
   '.woff2': 'font/woff2',
 };
+
+const gzipAsync = promisify(gzip);
+const COMPRESSIBLE = /^(text\/|application\/(javascript|json|xml)|image\/svg)/;
 
 function parseCookies(header: string | undefined): Record<string, string> {
   if (!header) return {};
@@ -77,7 +82,15 @@ async function serveFile(res: http.ServerResponse, filePath: string, cacheContro
     if (!stat.isFile()) return false;
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-    const data = await fs.readFile(filePath);
+    let data: Buffer = await fs.readFile(filePath);
+    if (COMPRESSIBLE.test(contentType)) {
+      res.setHeader('Vary', 'Accept-Encoding');
+      if (String(res.req.headers['accept-encoding'] ?? '').includes('gzip')) {
+        // shortcut: compressed per request; cache or precompress if CPU shows up under load.
+        data = await gzipAsync(data);
+        res.setHeader('Content-Encoding', 'gzip');
+      }
+    }
     res.statusCode = 200;
     res.setHeader('Content-Type', contentType);
     res.setHeader('Content-Length', data.byteLength);
@@ -197,7 +210,7 @@ const server = http.createServer(async (req, res) => {
     if (UPLOAD_DIR && pathname.startsWith('/uploads/')) {
       const safeRel = path.normalize(pathname.replace(/^\/uploads\//, '')).replace(/^(\.\.(\/|\\|$))+/, '');
       const uploadFile = path.resolve(UPLOAD_DIR, safeRel);
-      if (uploadFile.startsWith(UPLOAD_DIR) && (await serveFile(res, uploadFile, 'public, max-age=86400'))) {
+      if (uploadFile.startsWith(UPLOAD_DIR + path.sep) && (await serveFile(res, uploadFile, 'public, max-age=86400'))) {
         return;
       }
       res.statusCode = 404;
@@ -208,7 +221,7 @@ const server = http.createServer(async (req, res) => {
     // Serve built Vite assets
     const requestedPath = pathname === '/' ? '/index.html' : pathname;
     const safeDistFile = path.resolve(DIST_DIR, requestedPath.replace(/^\/+/, ''));
-    if (safeDistFile.startsWith(DIST_DIR) && existsSync(safeDistFile)) {
+    if (safeDistFile.startsWith(DIST_DIR + path.sep) && existsSync(safeDistFile)) {
       const cache = pathname.startsWith('/assets/')
         ? 'public, max-age=31536000, immutable'
         : pathname.startsWith('/images/')

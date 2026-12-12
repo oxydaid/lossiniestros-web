@@ -28,7 +28,6 @@ const emit = defineEmits<{
 const toast = useToastStore();
 const mode = ref<'upload' | 'url'>('upload');
 const uploading = ref(false);
-const deleting = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
 
 const isOpenGraph = computed(() => props.preset === 'opengraph');
@@ -45,7 +44,7 @@ async function handleFileChange(event: Event) {
 
   uploading.value = true;
   try {
-    const res = await api.uploadImage(file, props.modelValue, props.preset);
+    const res = await api.uploadImage(file, props.preset);
     emit('update:modelValue', res.url);
     const kb = Math.max(1, Math.round(res.compressedBytes / 1024));
     const fmt = res.contentType === 'image/png' ? 'PNG' : res.contentType === 'image/jpeg' ? 'JPG' : 'WebP';
@@ -64,24 +63,9 @@ async function handleFileChange(event: Event) {
   }
 }
 
-async function handleClearImage() {
-  const currentUrl = props.modelValue;
-  if (!currentUrl) return;
-  deleting.value = true;
-  try {
-    if (
-      currentUrl.includes('.blob.vercel-storage.com') ||
-      currentUrl.startsWith('/uploads/')
-    ) {
-      await api.deleteUploadedImage(currentUrl);
-    }
-    emit('update:modelValue', '');
-    toast.success('Gambar dihapus dari field dan storage.');
-  } catch (err) {
-    toast.error(err instanceof Error ? err.message : 'Gagal menghapus gambar.');
-  } finally {
-    deleting.value = false;
-  }
+// Storage cleanup happens server-side on save, so cancelling the form keeps the image.
+function handleClearImage() {
+  emit('update:modelValue', '');
 }
 </script>
 
@@ -144,7 +128,7 @@ async function handleClearImage() {
             @change="handleFileChange"
           />
           <div class="flex flex-wrap items-center gap-2">
-            <UiButton variant="outline" size="sm" :disabled="uploading || deleting" @click="fileInput?.click()">
+            <UiButton variant="outline" size="sm" :disabled="uploading" @click="fileInput?.click()">
               <Loader2 v-if="uploading" class="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
               <Upload v-else class="w-3.5 h-3.5" aria-hidden="true" />
               <span>{{ uploading ? 'Mengunggah...' : 'Pilih & Upload Gambar' }}</span>
@@ -155,11 +139,10 @@ async function handleClearImage() {
               variant="outline"
               size="sm"
               class="border-red-500/40 text-red-300 hover:bg-red-950/50 hover:border-red-500"
-              :disabled="uploading || deleting"
+              :disabled="uploading"
               @click="handleClearImage"
             >
-              <Loader2 v-if="deleting" class="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-              <Trash2 v-else class="w-3.5 h-3.5" aria-hidden="true" />
+              <Trash2 class="w-3.5 h-3.5" aria-hidden="true" />
               <span>Hapus Gambar</span>
             </UiButton>
           </div>
@@ -168,7 +151,7 @@ async function handleClearImage() {
               Otomatis dikonversi ke <strong>JPG &lt; 200 KB</strong> (maks 1200px) agar terbaca di WhatsApp, Discord, Facebook, Telegram &amp; X.
             </template>
             <template v-else>
-              JPG/PNG/WebP/AVIF (konversi WebP &le; 500 KB, gambar lama otomatis dihapus)
+              JPG/PNG/WebP/AVIF (konversi WebP &le; 500 KB, gambar lama dihapus setelah disimpan)
             </template>
           </p>
         </div>
@@ -189,7 +172,6 @@ async function handleClearImage() {
               size="icon"
               class="shrink-0 border-red-500/40 text-red-300 hover:border-red-500"
               aria-label="Hapus URL gambar"
-              :disabled="deleting"
               @click="handleClearImage"
             >
               <Trash2 class="w-3.5 h-3.5" />

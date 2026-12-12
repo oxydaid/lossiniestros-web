@@ -4,28 +4,21 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { requireAdmin } from './_lib/auth.js';
-import { deleteManagedImage } from './_lib/storage.js';
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif']);
 const OG_ALLOWED_TYPES = new Set(['image/jpeg', 'image/png']);
+const EXTENSIONS: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/avif': 'avif',
+};
 const MAX_BYTES = 4 * 1024 * 1024; // 4 MB
 const OG_MAX_BYTES = 200 * 1024; // 200 KB
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method === 'DELETE') {
-    if (!(await requireAdmin(req, res))) return;
-    const body = (req.body ?? {}) as { url?: string };
-    const url = String(body.url ?? '').trim();
-    if (!url) {
-      return res.status(400).json({ error: 'URL gambar wajib diisi.' });
-    }
-    const deleted = await deleteManagedImage(url);
-    res.setHeader('Cache-Control', 'no-store');
-    return res.status(200).json({ deleted });
-  }
-
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST, DELETE');
+    res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
@@ -36,7 +29,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       filename?: string;
       contentType?: string;
       dataBase64?: string;
-      previousUrl?: string;
       preset?: 'default' | 'opengraph';
     };
 
@@ -69,10 +61,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    const safeName = String(body.filename ?? 'upload.webp')
+    const baseName = String(body.filename ?? 'upload')
       .toLowerCase()
-      .replace(/[^a-z0-9._-]/g, '-')
-      .slice(0, 64);
+      .replace(/\.[^.]*$/, '')
+      .replace(/[^a-z0-9_-]/g, '-')
+      .slice(0, 60);
+    const safeName = `${baseName || 'upload'}.${EXTENSIONS[contentType]}`;
 
     if (process.env.BLOB_READ_WRITE_TOKEN) {
       const blob = await put(`los-siniestros/${safeName}`, buffer, {
@@ -80,11 +74,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         contentType,
         addRandomSuffix: true,
       });
-
-      if (body.previousUrl) {
-        await deleteManagedImage(body.previousUrl);
-      }
-
       return res.status(200).json({ url: blob.url, storage: 'vercel-blob' });
     }
 
@@ -92,11 +81,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const uploadDir = path.resolve(process.env.UPLOAD_DIR);
       await fs.mkdir(uploadDir, { recursive: true });
       const uniqueName = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}-${safeName}`;
-      await fs.writeFile(path.join(uploadDir, uniqueName), buffer);
-      if (body.previousUrl) {
-        await deleteManagedImage(body.previousUrl);
-      }
-      return res.status(200).json({ url: `/uploads/${uniqueName}`, storage: 'docker-volume' });
+      await fs.writeFile(path.join(uploadDir, uniqueName), buffer);      return res.status(200).json({ url: `/uploads/${uniqueName}`, storage: 'docker-volume' });
     }
 
     if (process.env.VERCEL) {

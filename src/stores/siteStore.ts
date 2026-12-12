@@ -12,6 +12,7 @@ export const useSiteStore = defineStore('site', () => {
   const highCommand = ref<Member[]>(DEFAULT_MEMBERS.filter((m) => m.is_high_command).slice(0, 4));
   const loaded = ref(false);
   const loading = ref(false);
+  const contentFresh = ref(false);
   const joinModalOpen = ref(false);
 
   let inFlight: Promise<void> | null = null;
@@ -44,7 +45,8 @@ export const useSiteStore = defineStore('site', () => {
       try {
         const fresh = force || hasRecentMutation();
         const data = await api.getBootstrap(fresh);
-        content.value = data.content;
+        // A slow cached response must not replace content the admin already loaded fresh.
+        if (fresh || !contentFresh.value) content.value = data.content;
         highCommand.value = data.highCommand;
         loaded.value = true;
       } catch (err) {
@@ -58,10 +60,18 @@ export const useSiteStore = defineStore('site', () => {
     return inFlight;
   }
 
+  async function loadFreshContent(): Promise<void> {
+    if (contentFresh.value) return;
+    content.value = await api.getContent(true);
+    contentFresh.value = true;
+    loaded.value = true;
+  }
+
   async function saveContent(updated: SiteContent): Promise<SiteContent> {
     const saved = await api.updateContent(updated);
     content.value = saved;
     loaded.value = true;
+    contentFresh.value = true;
     markMutated();
     return saved;
   }
@@ -101,6 +111,8 @@ export const useSiteStore = defineStore('site', () => {
     highCommand,
     loaded,
     loading,
+    contentFresh,
+    loadFreshContent,
     joinModalOpen,
     markMutated,
     hasRecentMutation,

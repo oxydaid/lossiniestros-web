@@ -86,14 +86,24 @@ const filteredMembers = computed(() => {
 
 const bioPreviewHtml = computed(() => renderSafeMarkdown(form.value.bio));
 
+async function fetchAllMembers(): Promise<Member[]> {
+  const all: Member[] = [];
+  for (let page = 1, totalPages = 1; page <= totalPages; page++) {
+    const res = await api.getMembers({ limit: 200, page, includeDivisions: false, fresh: true });
+    all.push(...res.items);
+    totalPages = res.totalPages;
+  }
+  return all;
+}
+
 async function loadMembers() {
   loading.value = true;
   try {
-    const [memRes] = await Promise.all([
-      api.getMembers({ limit: 200, page: 1, includeDivisions: false, fresh: true }),
+    const [all] = await Promise.all([
+      fetchAllMembers(),
       orgStore.ensureLoaded(),
     ]);
-    members.value = memRes.items;
+    members.value = all;
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Gagal memuat data member.');
   } finally {

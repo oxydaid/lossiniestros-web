@@ -9,6 +9,12 @@ import {
 } from '../_lib/auth.js';
 import { getDatabaseMode } from '../_lib/db.js';
 
+// shortcut: per-instance memory, resets on cold start; use Vercel Firewall or a shared store for a hard limit.
+// Behind a reverse proxy in Docker all clients share one address, so the limit is global there.
+const MAX_FAILURES = 5;
+const WINDOW_MS = 15 * 60 * 1000;
+const failures = new Map<string, { count: number; until: number }>();
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const action = String(req.query?.action ?? '');
 
@@ -23,10 +29,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!password) {
         return res.status(400).json({ error: 'Password wajib diisi.' });
       }
+      // x-real-ip is set by Vercel; elsewhere clients can forge it, so use the socket.
+      const ip = String(
+        (process.env.VERCEL && req.headers['x-real-ip']) || req.socket?.remoteAddress || 'unknown'
+      );
+      const now = Date.now();
+      const record = failures.get(ip);
+      const active = record && record.until > now ? record : undefined;
+      if (active && active.count >= MAX_FAILURES) {
+        res.setHeader('Retry-After', Math.ceil((active.until - now) / 1000));
+        return res.status(429).json({ error: 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.' });
+      }
       const expected = getExpectedAdminPassword();
       if (!verifyPasswordMatch(password, expected)) {
+        failures.set(ip, { count: (active?.count ?? 0) + 1, until: active?.until ?? now + WINDOW_MS });
         return res.status(401).json({ error: 'Password admin salah.' });
       }
+      failures.delete(ip);
       const token = await signAdminToken();
       setSessionCookie(res, token);
       return res.status(200).json({ authenticated: true });

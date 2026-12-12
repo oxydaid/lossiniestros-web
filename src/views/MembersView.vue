@@ -50,7 +50,10 @@ const selectedMember = ref<Member | null>(null);
 
 let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 
+let requestSeq = 0;
+
 async function fetchMembers() {
+  const seq = ++requestSeq;
   loading.value = true;
   errorMessage.value = '';
   try {
@@ -62,14 +65,16 @@ async function fetchMembers() {
       page: page.value,
       limit,
     });
+    if (seq !== requestSeq) return;
     members.value = res.items;
     total.value = res.total;
     totalPages.value = res.totalPages;
     divisions.value = res.divisions;
   } catch (err) {
+    if (seq !== requestSeq) return;
     errorMessage.value = err instanceof Error ? err.message : 'Gagal memuat daftar anggota.';
   } finally {
-    loading.value = false;
+    if (seq === requestSeq) loading.value = false;
   }
 }
 
