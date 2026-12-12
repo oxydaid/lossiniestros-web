@@ -21,6 +21,21 @@ const router = createRouter({
       component: () => import('@/views/StructureView.vue'),
     },
     {
+      path: '/gallery',
+      name: 'gallery',
+      component: () => import('@/views/GalleryView.vue'),
+    },
+    {
+      path: '/ssrp',
+      name: 'ssrp',
+      component: () => import('@/views/SsrpListView.vue'),
+    },
+    {
+      path: '/ssrp/:id(\\d+)',
+      name: 'ssrp-story',
+      component: () => import('@/views/SsrpStoryView.vue'),
+    },
+    {
       path: '/admin/login',
       name: 'admin-login',
       component: () => import('@/views/AdminLoginView.vue'),
@@ -52,6 +67,18 @@ const router = createRouter({
           name: 'admin-organization',
           component: () => import('@/components/admin/DivisionsRanksCrudTab.vue'),
           meta: { title: 'Divisi & Jabatan' },
+        },
+        {
+          path: 'gallery',
+          name: 'admin-gallery',
+          component: () => import('@/components/admin/GalleryCrudTab.vue'),
+          meta: { title: 'Galeri Foto' },
+        },
+        {
+          path: 'ssrp',
+          name: 'admin-ssrp',
+          component: () => import('@/components/admin/SsrpCrudTab.vue'),
+          meta: { title: 'Cerita SSRP' },
         },
         {
           path: 'seo',

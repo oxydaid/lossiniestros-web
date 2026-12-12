@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useSeoMeta } from '@unhead/vue';
 import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessui/vue';
-import { ExternalLink, FileEdit, Globe, Layers, LogOut, Menu, Users, X } from 'lucide-vue-next';
+import { ExternalLink, FileEdit, BookImage, Globe, Images, Layers, LogOut, Menu, Users, X } from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/authStore';
 import { useSiteStore } from '@/stores/siteStore';
 import { useToastStore } from '@/stores/toastStore';
@@ -27,6 +27,8 @@ const navItems = [
   { to: '/admin/content', label: 'Konten & Gambar', icon: FileEdit },
   { to: '/admin/members', label: 'Manajemen Anggota', icon: Users },
   { to: '/admin/organization', label: 'Divisi & Jabatan', icon: Layers },
+  { to: '/admin/gallery', label: 'Galeri Foto', icon: Images },
+  { to: '/admin/ssrp', label: 'Cerita SSRP', icon: BookImage },
   { to: '/admin/seo', label: 'SEO & Open Graph', icon: Globe },
 ] as const;
 

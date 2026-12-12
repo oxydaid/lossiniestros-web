@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { requireAdmin, verifyPasswordMatch } from './_lib/auth.js';
-import { getSiteContent, isDatabaseConfigured, listMembers } from './_lib/db.js';
+import { isDatabaseConfigured, readReferences } from './_lib/db.js';
 import { selectOrphanUrls } from './_lib/storage.js';
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif']);
@@ -17,17 +17,6 @@ const EXTENSIONS: Record<string, string> = {
 };
 const MAX_BYTES = 4 * 1024 * 1024; // 4 MB
 const OG_MAX_BYTES = 200 * 1024; // 200 KB
-
-// Every saved place a blob URL can appear, as one string (includes images inside member bios).
-async function readReferences(): Promise<string> {
-  const saved: unknown[] = [await getSiteContent()];
-  for (let page = 1, totalPages = 1; page <= totalPages; page++) {
-    const res = await listMembers({ limit: 200, page, includeDivisions: false });
-    saved.push(res.items);
-    totalPages = res.totalPages;
-  }
-  return JSON.stringify(saved);
-}
 
 // Called daily by Vercel Cron, which sends CRON_SECRET as a bearer token.
 async function cleanupOrphans(req: VercelRequest, res: VercelResponse) {

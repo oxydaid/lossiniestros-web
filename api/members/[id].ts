@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireAdmin } from '../_lib/auth.js';
 import { deleteMember, getMemberById, updateMember } from '../_lib/db.js';
-import { deleteManagedImage } from '../_lib/storage.js';
+import { deleteUnusedImage } from '../_lib/storage.js';
 import type { MemberPayload, MemberStatus } from '../../src/types/content.js';
 
 const VALID_STATUSES: MemberStatus[] = ['Active', 'Inactive', 'Retired'];
@@ -51,7 +51,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const updated = await updateMember(id, payload);
     if (existing.avatar_url !== avatar_url) {
-      await deleteManagedImage(existing.avatar_url);
+      await deleteUnusedImage(existing.avatar_url);
     }
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json(updated);
@@ -61,7 +61,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!(await requireAdmin(req, res))) return;
     const removed = await deleteMember(id);
     if (!removed) return res.status(404).json({ error: 'Member tidak ditemukan.' });
-    await deleteManagedImage(removed.avatar_url);
+    await deleteUnusedImage(removed.avatar_url);
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({ deleted: true, id });
   }

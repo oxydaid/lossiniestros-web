@@ -15,6 +15,8 @@ import membersIndexHandler from './api/members/index';
 import memberIdHandler from './api/members/[id]';
 import divisionsHandler from './api/divisions';
 import ranksHandler from './api/ranks';
+import galleryHandler from './api/gallery';
+import { storyPageMeta } from './api/_lib/stories';
 import uploadHandler from './api/upload';
 import { closeDatabase, getSiteContent } from './api/_lib/db';
 import { DEFAULT_SITE_CONTENT } from './api/_lib/defaults';
@@ -129,6 +131,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, pa
   else if (pathname === '/api/members') handler = membersIndexHandler;
   else if (pathname === '/api/divisions') handler = divisionsHandler;
   else if (pathname === '/api/ranks') handler = ranksHandler;
+  else if (pathname === '/api/gallery') handler = galleryHandler;
   else if (pathname === '/api/upload') handler = uploadHandler;
   else {
     const authMatch = pathname.match(/^\/api\/auth\/([^/]+)$/);
@@ -238,13 +241,14 @@ const server = http.createServer(async (req, res) => {
     // SPA History Fallback with dynamic Open Graph meta injection
     const indexPath = path.join(DIST_DIR, 'index.html');
     if (existsSync(indexPath)) {
-      const [template, content] = await Promise.all([
+      const [template, content, page] = await Promise.all([
         fs.readFile(indexPath, 'utf8'),
         getSiteContent().catch((): SiteContent => structuredClone(DEFAULT_SITE_CONTENT)),
+        storyPageMeta(pathname).catch(() => undefined),
       ]);
       const protoHeader = String(req.headers['x-forwarded-proto'] ?? 'http').split(',')[0].trim();
       const hostHeader = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? 'localhost').split(',')[0].trim();
-      const html = injectSeoIntoHtml(template, content, pathname, `${protoHeader}://${hostHeader}`);
+      const html = injectSeoIntoHtml(template, content, pathname, `${protoHeader}://${hostHeader}`, page);
       res.statusCode = 200;
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache');

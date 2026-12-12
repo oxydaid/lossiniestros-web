@@ -97,3 +97,53 @@ test('upload: extension follows content type', async () => {
   assert.equal(res.code, 200);
   assert.match(res.body.url, /-evil\.png$/);
 });
+
+test('gallery: admin only, and a shared image survives until nothing uses it', async () => {
+  await fs.rm(dbFile, { force: true });
+  const gallery = (await import('../api/gallery')).default;
+  const cookies = { lst_admin_session: await signAdminToken() };
+  const file = path.join(dir, 'shared.png');
+  await fs.writeFile(file, 'x');
+  const body = { title: 'a', image_url: '/uploads/shared.png', category: 'Event', taken_at: '2026-01-02' };
+  const send = (method: string, query: object, auth = true) =>
+    call(gallery, { method, query, body, cookies: auth ? cookies : {} });
+
+  assert.equal((await send('POST', {}, false)).code, 401);
+  assert.equal((await send('POST', {})).code, 201);
+  assert.equal((await send('POST', {})).code, 201);
+  assert.ok((await db.readReferences()).includes('/uploads/shared.png'));
+
+  assert.equal((await send('DELETE', { id: '1' })).code, 200);
+  await fs.access(file);
+  assert.equal((await send('DELETE', { id: '2' })).code, 200);
+  await assert.rejects(fs.access(file));
+});
+
+test('chatlog: typed commands and pasted SA-MP lines', async () => {
+  const { parseChatlog } = await import('../src/utils/chatlog');
+  const log = '[21:04:11] * Carlos opens the door.\n* The door is locked. (( Carlos ))\n/do Sunyi.\n(( afk ))\n\nCarlos says: hola';
+  assert.deepEqual(parseChatlog(log).map((l) => l.kind), ['me', 'do', 'do', 'ooc', 'say']);
+  assert.equal(parseChatlog('/me lari')[0].text, '* lari');
+});
+
+test('ssrp: save, preview meta, and image cleanup', async () => {
+  await fs.rm(dbFile, { force: true });
+  const gallery = (await import('../api/gallery')).default;
+  const { storyPageMeta } = await import('../api/_lib/stories');
+  const cookies = { lst_admin_session: await signAdminToken() };
+  const file = path.join(dir, 'panel.png');
+  await fs.writeFile(file, 'x');
+  const panels = [{ image_url: '/uploads/panel.png', text: 'halo' }];
+  const send = (method: string, query: object, body: object = {}, auth = true) =>
+    call(gallery, { method, query: { type: 'ssrp', ...query }, body, cookies: auth ? cookies : {} });
+
+  assert.equal((await send('POST', {}, { title: 't', panels }, false)).code, 401);
+  assert.equal((await send('POST', {}, { title: 't', panels: [] })).code, 400);
+  assert.equal((await send('POST', {}, { title: 't', panels })).code, 201);
+  assert.equal((await storyPageMeta('/ssrp/1'))?.image, '/uploads/panel.png');
+  assert.ok((await db.readReferences()).includes('/uploads/panel.png'));
+  assert.equal((await send('PUT', { id: '1' }, { title: 't2', panels })).code, 200);
+  await fs.access(file);
+  assert.equal((await send('DELETE', { id: '1' })).code, 200);
+  await assert.rejects(fs.access(file));
+});

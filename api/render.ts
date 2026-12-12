@@ -4,6 +4,7 @@ import path from 'node:path';
 import { getSiteContent } from './_lib/db.js';
 import { DEFAULT_SITE_CONTENT } from './_lib/defaults.js';
 import { injectSeoIntoHtml } from './_lib/og.js';
+import { storyPageMeta } from './_lib/stories.js';
 import type { SiteContent } from '../src/types/content.js';
 
 let cachedTemplate: string | null = null;
@@ -55,11 +56,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     let usedFallback = false;
-    const [template, content] = await Promise.all([
+    const [template, content, page] = await Promise.all([
       getHtmlTemplate(),
       getSiteContent().catch((): SiteContent => {
         usedFallback = true;
         return structuredClone(DEFAULT_SITE_CONTENT);
+      }),
+      storyPageMeta(getRequestedPath(req)).catch(() => {
+        usedFallback = true;
+        return undefined;
       }),
     ]);
 
@@ -67,7 +72,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       template,
       content,
       getRequestedPath(req),
-      getRequestOrigin(req)
+      getRequestOrigin(req),
+      page
     );
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');

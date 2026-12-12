@@ -11,7 +11,7 @@ import {
   TransitionChild,
   TransitionRoot,
 } from '@headlessui/vue';
-import { BookOpen, ChevronDown, Compass, Home, Layers, MapPin, Menu, Shield, Users, X } from 'lucide-vue-next';
+import { BookImage, BookOpen, ChevronDown, Compass, Home, Images, Layers, MapPin, Menu, Shield, Users, X } from 'lucide-vue-next';
 import { useSiteStore } from '@/stores/siteStore';
 
 const route = useRoute();
@@ -38,6 +38,13 @@ const navGroups = [
     links: [
       { to: '/structure', label: 'Divisi & Jabatan' },
       { to: '/members', label: 'Members' },
+    ],
+  },
+  {
+    label: 'Media',
+    links: [
+      { to: '/gallery', label: 'Galeri' },
+      { to: '/ssrp', label: 'SSRP Stories' },
     ],
   },
 ];
@@ -121,7 +128,7 @@ function handleJoinClick() {
           <MenuButton
             :class="[
               'flex items-center gap-1.5 py-2 uppercase tracking-[.18em] hover:text-gold transition cursor-pointer',
-              group.links.some((l) => l.to === route.path) ? 'text-gold font-semibold' : '',
+              group.links.some((l) => route.path === l.to || route.path.startsWith(`${l.to}/`)) ? 'text-gold font-semibold' : '',
             ]"
           >
             {{ group.label }}
@@ -268,6 +275,22 @@ function handleJoinClick() {
                 >
                   <Users class="w-4 h-4 text-gold" aria-hidden="true" />
                   <span>All Members</span>
+                </RouterLink>
+                <RouterLink
+                  to="/gallery"
+                  class="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-white/5 hover:text-gold transition"
+                  active-class="bg-gold/15 text-gold font-semibold"
+                >
+                  <Images class="w-4 h-4 text-gold" aria-hidden="true" />
+                  <span>Galeri</span>
+                </RouterLink>
+                <RouterLink
+                  to="/ssrp"
+                  class="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-white/5 hover:text-gold transition"
+                  active-class="bg-gold/15 text-gold font-semibold"
+                >
+                  <BookImage class="w-4 h-4 text-gold" aria-hidden="true" />
+                  <span>SSRP Stories</span>
                 </RouterLink>
               </nav>
 

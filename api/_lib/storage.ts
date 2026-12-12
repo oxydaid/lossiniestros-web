@@ -1,6 +1,7 @@
 import { del } from '@vercel/blob';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { readReferences } from './db.js';
 import type { SiteContent } from '../../src/types/content.js';
 
 export function isVercelBlobUrl(url: string): boolean {
@@ -41,6 +42,14 @@ export async function deleteManagedImage(url: string | undefined | null): Promis
   }
 
   return false;
+}
+
+// Call after the database change is saved: one file can be used in several places.
+export async function deleteUnusedImage(...urls: (string | undefined | null)[]): Promise<void> {
+  const managed = urls.filter((u): u is string => Boolean(u && isManagedStorageUrl(u)));
+  if (managed.length === 0) return;
+  const references = await readReferences();
+  await Promise.all(managed.filter((u) => !references.includes(u)).map(deleteManagedImage));
 }
 
 const ORPHAN_MIN_AGE_MS = 24 * 60 * 60 * 1000;

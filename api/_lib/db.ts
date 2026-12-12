@@ -6,6 +6,12 @@ import path from 'node:path';
 import { DEFAULT_DIVISIONS, DEFAULT_MEMBERS, DEFAULT_RANKS, DEFAULT_SITE_CONTENT } from './defaults.js';
 import type {
   DivisionItem,
+  GalleryItem,
+  GalleryPayload,
+  PaginatedGallery,
+  Story,
+  StoryPayload,
+  StorySummary,
   Member,
   MemberPayload,
   MemberStatus,
@@ -19,6 +25,10 @@ interface LocalDbShape {
   members: Member[];
   divisions?: DivisionItem[];
   ranks?: RankItem[];
+  gallery?: GalleryItem[];
+  nextGalleryId?: number;
+  stories?: Story[];
+  nextStoryId?: number;
   nextId: number;
   nextDivisionId?: number;
   nextRankId?: number;
@@ -116,6 +126,32 @@ async function writeLocalDb(data: LocalDbShape): Promise<void> {
   await fs.rename(tmp, LOCAL_DB_PATH);
 }
 
+async function createGalleryTable(sql: SqlTag): Promise<void> {
+  await sql`
+    CREATE TABLE IF NOT EXISTS gallery (
+      id SERIAL PRIMARY KEY,
+      title TEXT NOT NULL,
+      image_url TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT '',
+      taken_at TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `;
+}
+
+async function createStoriesTable(sql: SqlTag): Promise<void> {
+  await sql`
+    CREATE TABLE IF NOT EXISTS stories (
+      id SERIAL PRIMARY KEY,
+      title TEXT NOT NULL,
+      story_date TEXT NOT NULL DEFAULT '',
+      participants TEXT NOT NULL DEFAULT '',
+      panels JSONB NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `;
+}
+
 export async function ensureSchemaAndSeed(): Promise<void> {
   const sql = getSql();
   if (!sql) return;
@@ -128,12 +164,20 @@ export async function ensureSchemaAndSeed(): Promise<void> {
           to_regclass('public.site_settings') AS s,
           to_regclass('public.members') AS m,
           to_regclass('public.divisions') AS d,
-          to_regclass('public.ranks') AS r
+          to_regclass('public.ranks') AS r,
+          to_regclass('public.gallery') AS g,
+          to_regclass('public.stories') AS st
       `;
       const row = check[0];
       if (row?.s && row?.m && row?.d && row?.r) {
+        // Only add newer tables here: re-seeding would restore rows the admin deleted.
+        if (!row.g) await createGalleryTable(sql);
+        if (!row.st) await createStoriesTable(sql);
         return;
       }
+
+      await createGalleryTable(sql);
+      await createStoriesTable(sql);
 
       await sql`
         CREATE TABLE IF NOT EXISTS site_settings (
@@ -832,4 +876,229 @@ export async function deleteRank(id: number): Promise<boolean> {
   await ensureSchemaAndSeed();
   const rows = await sql`DELETE FROM ranks WHERE id = ${id} RETURNING id`;
   return rows.length > 0;
+}
+
+function toGalleryItem(r: Record<string, unknown>): GalleryItem {
+  return {
+    id: Number(r.id),
+    title: String(r.title ?? ''),
+    image_url: String(r.image_url ?? ''),
+    category: String(r.category ?? ''),
+    taken_at: String(r.taken_at ?? ''),
+  };
+}
+
+// Newest first; undated photos last.
+async function readGallery(): Promise<GalleryItem[]> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    return [...(db.gallery ?? [])].sort((a, b) => b.taken_at.localeCompare(a.taken_at) || b.id - a.id);
+  }
+  await ensureSchemaAndSeed();
+  const rows = await sql`
+    SELECT id, title, image_url, category, taken_at FROM gallery ORDER BY taken_at DESC, id DESC
+  `;
+  return rows.map(toGalleryItem);
+}
+
+// shortcut: filters and pages in memory; move to SQL if the gallery passes a few thousand photos.
+export async function listGallery(query: {
+  category?: string;
+  page: number;
+  limit: number;
+}): Promise<PaginatedGallery> {
+  const all = await readGallery();
+  const filtered = query.category ? all.filter((g) => g.category === query.category) : all;
+  const limit = Math.min(200, Math.max(1, query.limit));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / limit));
+  const page = Math.min(totalPages, Math.max(1, query.page));
+  return {
+    items: filtered.slice((page - 1) * limit, page * limit),
+    total: filtered.length,
+    page,
+    totalPages,
+    categories: Array.from(new Set(all.map((g) => g.category).filter(Boolean))).sort(),
+  };
+}
+
+export async function createGalleryItem(p: GalleryPayload): Promise<GalleryItem> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    const item: GalleryItem = { id: db.nextGalleryId ?? 1, ...p };
+    db.nextGalleryId = item.id + 1;
+    db.gallery = [...(db.gallery ?? []), item];
+    await writeLocalDb(db);
+    return item;
+  }
+  await ensureSchemaAndSeed();
+  const rows = await sql`
+    INSERT INTO gallery (title, image_url, category, taken_at)
+    VALUES (${p.title}, ${p.image_url}, ${p.category}, ${p.taken_at})
+    RETURNING id, title, image_url, category, taken_at
+  `;
+  return toGalleryItem(rows[0]);
+}
+
+export async function updateGalleryItem(
+  id: number,
+  p: GalleryPayload
+): Promise<{ item: GalleryItem; previousUrl: string } | null> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    const list = db.gallery ?? [];
+    const idx = list.findIndex((g) => g.id === id);
+    if (idx === -1) return null;
+    const previousUrl = list[idx].image_url;
+    list[idx] = { id, ...p };
+    await writeLocalDb(db);
+    return { item: list[idx], previousUrl };
+  }
+  await ensureSchemaAndSeed();
+  const prev = await sql`SELECT image_url FROM gallery WHERE id = ${id} LIMIT 1`;
+  if (prev.length === 0) return null;
+  const rows = await sql`
+    UPDATE gallery
+    SET title = ${p.title}, image_url = ${p.image_url}, category = ${p.category}, taken_at = ${p.taken_at}
+    WHERE id = ${id}
+    RETURNING id, title, image_url, category, taken_at
+  `;
+  return rows[0] ? { item: toGalleryItem(rows[0]), previousUrl: String(prev[0].image_url) } : null;
+}
+
+export async function deleteGalleryItem(id: number): Promise<GalleryItem | null> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    const list = db.gallery ?? [];
+    const idx = list.findIndex((g) => g.id === id);
+    if (idx === -1) return null;
+    const [removed] = list.splice(idx, 1);
+    await writeLocalDb(db);
+    return removed;
+  }
+  await ensureSchemaAndSeed();
+  const rows = await sql`
+    DELETE FROM gallery WHERE id = ${id} RETURNING id, title, image_url, category, taken_at
+  `;
+  return rows[0] ? toGalleryItem(rows[0]) : null;
+}
+
+// Every saved place an image URL can appear, as one string (includes images inside member bios).
+export async function readReferences(): Promise<string> {
+  const saved: unknown[] = [await getSiteContent(), await readGallery(), await readStories()];
+  for (let page = 1, totalPages = 1; page <= totalPages; page++) {
+    const res = await listMembers({ limit: 200, page, includeDivisions: false });
+    saved.push(res.items);
+    totalPages = res.totalPages;
+  }
+  return JSON.stringify(saved);
+}
+
+function toStory(r: Record<string, unknown>): Story {
+  return {
+    id: Number(r.id),
+    title: String(r.title ?? ''),
+    story_date: String(r.story_date ?? ''),
+    participants: String(r.participants ?? ''),
+    panels: (r.panels ?? []) as Story['panels'],
+  };
+}
+
+// Newest first; undated stories last.
+async function readStories(): Promise<Story[]> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    return [...(db.stories ?? [])].sort((a, b) => b.story_date.localeCompare(a.story_date) || b.id - a.id);
+  }
+  await ensureSchemaAndSeed();
+  const rows = await sql`
+    SELECT id, title, story_date, participants, panels FROM stories ORDER BY story_date DESC, id DESC
+  `;
+  return rows.map(toStory);
+}
+
+// shortcut: reads every panel to build the list; select only the cover in SQL past a few hundred stories.
+export async function listStories(): Promise<StorySummary[]> {
+  return (await readStories()).map(({ panels, ...story }) => ({
+    ...story,
+    cover_url: panels[0]?.image_url ?? '',
+    panel_count: panels.length,
+  }));
+}
+
+export async function getStory(id: number): Promise<Story | null> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    return db.stories?.find((s) => s.id === id) ?? null;
+  }
+  await ensureSchemaAndSeed();
+  const rows = await sql`
+    SELECT id, title, story_date, participants, panels FROM stories WHERE id = ${id} LIMIT 1
+  `;
+  return rows[0] ? toStory(rows[0]) : null;
+}
+
+export async function createStory(p: StoryPayload): Promise<Story> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    const story: Story = { id: db.nextStoryId ?? 1, ...p };
+    db.nextStoryId = story.id + 1;
+    db.stories = [...(db.stories ?? []), story];
+    await writeLocalDb(db);
+    return story;
+  }
+  await ensureSchemaAndSeed();
+  const rows = await sql`
+    INSERT INTO stories (title, story_date, participants, panels)
+    VALUES (${p.title}, ${p.story_date}, ${p.participants}, ${JSON.stringify(p.panels)}::jsonb)
+    RETURNING id, title, story_date, participants, panels
+  `;
+  return toStory(rows[0]);
+}
+
+export async function updateStory(
+  id: number,
+  p: StoryPayload
+): Promise<{ story: Story; previous: Story } | null> {
+  const previous = await getStory(id);
+  if (!previous) return null;
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    const story: Story = { id, ...p };
+    db.stories = (db.stories ?? []).map((s) => (s.id === id ? story : s));
+    await writeLocalDb(db);
+    return { story, previous };
+  }
+  const rows = await sql`
+    UPDATE stories
+    SET title = ${p.title}, story_date = ${p.story_date}, participants = ${p.participants},
+        panels = ${JSON.stringify(p.panels)}::jsonb
+    WHERE id = ${id}
+    RETURNING id, title, story_date, participants, panels
+  `;
+  return rows[0] ? { story: toStory(rows[0]), previous } : null;
+}
+
+export async function deleteStory(id: number): Promise<Story | null> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    const removed = db.stories?.find((s) => s.id === id);
+    if (!removed) return null;
+    db.stories = db.stories!.filter((s) => s.id !== id);
+    await writeLocalDb(db);
+    return removed;
+  }
+  await ensureSchemaAndSeed();
+  const rows = await sql`
+    DELETE FROM stories WHERE id = ${id} RETURNING id, title, story_date, participants, panels
+  `;
+  return rows[0] ? toStory(rows[0]) : null;
 }

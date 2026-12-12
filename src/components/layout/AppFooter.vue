@@ -63,6 +63,18 @@ const footer = computed(() => siteStore.content.footer);
             Members Roster
           </RouterLink>
           <RouterLink
+            to="/gallery"
+            class="text-[9px] text-white/40 hover:text-gold tracking-widest uppercase transition"
+          >
+            Gallery
+          </RouterLink>
+          <RouterLink
+            to="/ssrp"
+            class="text-[9px] text-white/40 hover:text-gold tracking-widest uppercase transition"
+          >
+            SSRP
+          </RouterLink>
+          <RouterLink
             to="/admin"
             class="text-[9px] text-white/25 hover:text-gold tracking-widest uppercase transition"
           >

@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireAdmin } from './_lib/auth.js';
 import { applyReadCacheHeaders } from './_lib/cache.js';
 import { getSiteContent, updateSiteContent } from './_lib/db.js';
-import { collectSiteImageUrls, deleteManagedImage } from './_lib/storage.js';
+import { collectSiteImageUrls, deleteUnusedImage } from './_lib/storage.js';
 import type { SiteContent } from '../src/types/content.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -33,7 +33,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       const orphaned = Array.from(prevUrls).filter((u) => !nextUrls.has(u));
       if (orphaned.length > 0) {
-        await Promise.all(orphaned.map((u) => deleteManagedImage(u)));
+        await deleteUnusedImage(...orphaned);
       }
 
       res.setHeader('Cache-Control', 'no-store');

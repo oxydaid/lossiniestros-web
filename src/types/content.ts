@@ -48,6 +48,51 @@ export interface PaginatedMembers {
   divisions: string[];
 }
 
+export interface GalleryItem {
+  id: number;
+  title: string;
+  image_url: string;
+  category: string;
+  /** YYYY-MM-DD, or '' when unknown */
+  taken_at: string;
+}
+
+export type GalleryPayload = Omit<GalleryItem, 'id'>;
+
+export interface PaginatedGallery {
+  items: GalleryItem[];
+  total: number;
+  page: number;
+  totalPages: number;
+  categories: string[];
+}
+
+export interface StoryPanel {
+  image_url: string;
+  text: string;
+}
+
+export interface StoryPayload {
+  title: string;
+  /** YYYY-MM-DD, or '' when unknown */
+  story_date: string;
+  participants: string;
+  panels: StoryPanel[];
+}
+
+export interface Story extends StoryPayload {
+  id: number;
+}
+
+export interface StorySummary {
+  id: number;
+  title: string;
+  story_date: string;
+  participants: string;
+  cover_url: string;
+  panel_count: number;
+}
+
 export interface IdentityStat {
   label: string;
   value: string;

@@ -25,10 +25,17 @@ function normalizePath(reqPath: string): string {
   return clean.startsWith('/') ? clean : `/${clean}`;
 }
 
+export interface PageMeta {
+  title: string;
+  description: string;
+  image: string;
+}
+
 export function buildSeoHead(
   content: SiteContent,
   reqPath: string,
-  requestOrigin: string
+  requestOrigin: string,
+  page?: PageMeta
 ): { title: string; headHtml: string } {
   const seo = content.seo;
   const brand = content.brand;
@@ -41,6 +48,7 @@ export function buildSeoHead(
   const twitterCard = seo.twitterCard || 'summary_large_image';
 
   const ogImage =
+    resolveAbsoluteUrl(page?.image, baseUrl) ||
     resolveAbsoluteUrl(seo.ogImageUrl, baseUrl) ||
     resolveAbsoluteUrl(hero.bgImageUrl, baseUrl) ||
     resolveAbsoluteUrl('/images/hero.webp', baseUrl);
@@ -63,8 +71,27 @@ export function buildSeoHead(
     ogTitle = `Divisi & Jabatan — ${brand.name}`;
     ogDescription = `Pelajari peran tiap divisi dan jenjang jabatan di dalam struktur organisasi ${brand.name}.`;
     canonicalUrl = `${baseUrl}/structure`;
+  } else if (pathname === '/gallery') {
+    title = `Galeri — ${brand.name}`;
+    description = `Foto aktivitas dan momen ${brand.name} di Vice Side Roleplay.`;
+    ogTitle = title;
+    ogDescription = description;
+    canonicalUrl = `${baseUrl}/gallery`;
+  } else if (pathname === '/ssrp') {
+    title = `SSRP — ${brand.name}`;
+    description = `Cerita screenshot roleplay ${brand.name} di Vice Side Roleplay.`;
+    ogTitle = title;
+    ogDescription = description;
+    canonicalUrl = `${baseUrl}/ssrp`;
   } else if (pathname !== '/') {
     canonicalUrl = `${baseUrl}${pathname}`;
+  }
+
+  if (page) {
+    title = `${page.title} — ${brand.name}`;
+    ogTitle = page.title;
+    description = page.description || description;
+    ogDescription = description;
   }
 
   const lines: string[] = [
@@ -113,9 +140,10 @@ export function injectSeoIntoHtml(
   templateHtml: string,
   content: SiteContent,
   reqPath: string,
-  requestOrigin: string
+  requestOrigin: string,
+  page?: PageMeta
 ): string {
-  const { title, headHtml } = buildSeoHead(content, reqPath, requestOrigin);
+  const { title, headHtml } = buildSeoHead(content, reqPath, requestOrigin, page);
 
   let html = templateHtml.replace(
     /<title>[\s\S]*?<\/title>/i,

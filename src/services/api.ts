@@ -1,5 +1,11 @@
 import type {
   DivisionItem,
+  GalleryItem,
+  GalleryPayload,
+  PaginatedGallery,
+  Story,
+  StoryPayload,
+  StorySummary,
   Member,
   MemberPayload,
   PaginatedMembers,
@@ -147,6 +153,38 @@ export const api = {
     return request<{ deleted: boolean; id: number }>(`/api/ranks?id=${id}`, {
       method: 'DELETE',
     });
+  },
+  getGallery(params: { category?: string; page?: number; limit?: number; fresh?: boolean } = {}): Promise<PaginatedGallery> {
+    const q = new URLSearchParams();
+    if (params.category) q.set('category', params.category);
+    if (params.page) q.set('page', String(params.page));
+    if (params.limit) q.set('limit', String(params.limit));
+    if (params.fresh) q.set('fresh', '1');
+    return request<PaginatedGallery>(`/api/gallery?${q}`, undefined, params.fresh);
+  },
+  createGalleryItem(payload: GalleryPayload): Promise<GalleryItem> {
+    return request<GalleryItem>('/api/gallery', { method: 'POST', body: JSON.stringify(payload) });
+  },
+  updateGalleryItem(id: number, payload: GalleryPayload): Promise<GalleryItem> {
+    return request<GalleryItem>(`/api/gallery?id=${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+  },
+  deleteGalleryItem(id: number): Promise<{ deleted: boolean; id: number }> {
+    return request<{ deleted: boolean; id: number }>(`/api/gallery?id=${id}`, { method: 'DELETE' });
+  },
+  getStories(fresh = false): Promise<{ items: StorySummary[] }> {
+    return request<{ items: StorySummary[] }>(`/api/gallery?type=ssrp${fresh ? '&fresh=1' : ''}`, undefined, fresh);
+  },
+  getStory(id: number, fresh = false): Promise<Story> {
+    return request<Story>(`/api/gallery?type=ssrp&id=${id}${fresh ? '&fresh=1' : ''}`, undefined, fresh);
+  },
+  createStory(payload: StoryPayload): Promise<Story> {
+    return request<Story>('/api/gallery?type=ssrp', { method: 'POST', body: JSON.stringify(payload) });
+  },
+  updateStory(id: number, payload: StoryPayload): Promise<Story> {
+    return request<Story>(`/api/gallery?type=ssrp&id=${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+  },
+  deleteStory(id: number): Promise<{ deleted: boolean; id: number }> {
+    return request<{ deleted: boolean; id: number }>(`/api/gallery?type=ssrp&id=${id}`, { method: 'DELETE' });
   },
   async uploadImage(
     file: File,
