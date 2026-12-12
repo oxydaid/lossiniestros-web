@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireAdmin } from '../_lib/auth.js';
+import { parseId } from '../_lib/validate.js';
 import { deleteMember, getMemberById, updateMember } from '../_lib/db.js';
 import { deleteUnusedImage } from '../_lib/storage.js';
 import type { MemberPayload, MemberStatus } from '../../src/types/content.js';
@@ -7,8 +8,8 @@ import type { MemberPayload, MemberStatus } from '../../src/types/content.js';
 const VALID_STATUSES: MemberStatus[] = ['Active', 'Inactive', 'Retired'];
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const id = Number(req.query?.id);
-  if (!Number.isInteger(id) || id <= 0) {
+  const id = parseId(req.query?.id);
+  if (!id) {
     return res.status(400).json({ error: 'ID member tidak valid.' });
   }
 

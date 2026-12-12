@@ -148,3 +148,18 @@ test('ssrp: save, preview meta, and image cleanup', async () => {
   assert.equal((await send('DELETE', { id: '1' })).code, 200);
   await assert.rejects(fs.access(file));
 });
+
+test('validate: ids and calendar days', async () => {
+  const { parseId, isValidDate } = await import('../api/_lib/validate');
+  assert.equal(parseId('7'), 7);
+  assert.equal(parseId('99999999999'), null);
+  assert.equal(parseId('1.5'), null);
+  assert.ok(isValidDate('2028-02-29'));
+  assert.ok(!isValidDate('2026-02-31'));
+});
+
+test('thumbnail: only blob images go through the optimizer', async () => {
+  const { thumbUrl } = await import('../src/utils/thumb');
+  assert.match(thumbUrl('https://s.public.blob.vercel-storage.com/a.webp'), /^\/_vercel\/image\?url=https%3A/);
+  assert.equal(thumbUrl('/uploads/a.webp'), '/uploads/a.webp');
+});

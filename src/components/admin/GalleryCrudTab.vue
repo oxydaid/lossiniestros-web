@@ -2,6 +2,8 @@
 import { computed, onMounted, ref } from 'vue';
 import { Edit3, Plus, Trash2 } from 'lucide-vue-next';
 import { api } from '@/services/api';
+import { formatDate } from '@/utils/date';
+import { thumbUrl, useOriginal } from '@/utils/thumb';
 import { useSiteStore } from '@/stores/siteStore';
 import { useToastStore } from '@/stores/toastStore';
 import ImageInput from '@/components/admin/ImageInput.vue';
@@ -111,12 +113,12 @@ onMounted(loadItems);
     <ul v-else class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
       <li v-for="item in items" :key="item.id">
         <UiCard class="overflow-hidden">
-          <img :src="item.image_url" :alt="item.title" loading="lazy" class="w-full aspect-[4/3] object-cover" />
+          <img :src="thumbUrl(item.image_url)" @error="useOriginal($event, item.image_url)" :alt="item.title" loading="lazy" class="w-full aspect-[4/3] object-cover" />
           <div class="p-3 flex items-center justify-between gap-3">
             <div class="min-w-0">
               <p class="text-sm truncate">{{ item.title }}</p>
               <p class="text-[10px] uppercase tracking-wider text-white/45 truncate">
-                {{ [item.category, item.taken_at].filter(Boolean).join(' · ') }}
+                {{ [item.category, formatDate(item.taken_at)].filter(Boolean).join(' · ') }}
               </p>
             </div>
             <div class="flex gap-1.5 shrink-0">
@@ -140,6 +142,7 @@ onMounted(loadItems);
 
     <UiDialog
       v-model:open="editorOpen"
+      persistent
       :title="editingId !== null ? 'Edit Foto' : 'Tambah Foto'"
       max-width-class="max-w-xl"
     >

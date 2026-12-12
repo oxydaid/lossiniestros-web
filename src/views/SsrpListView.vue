@@ -2,6 +2,8 @@
 import { onMounted, ref } from 'vue';
 import { useSeoMeta } from '@unhead/vue';
 import { api } from '@/services/api';
+import { formatDate } from '@/utils/date';
+import { thumbUrl, useOriginal } from '@/utils/thumb';
 import { useSiteStore } from '@/stores/siteStore';
 import type { StorySummary } from '@/types/content';
 
@@ -47,7 +49,8 @@ onMounted(async () => {
           class="group block h-full border border-white/10 hover:border-gold/60 transition"
         >
           <img
-            :src="story.cover_url"
+            :src="thumbUrl(story.cover_url)"
+            @error="useOriginal($event, story.cover_url)"
             alt=""
             loading="lazy"
             class="w-full aspect-video object-cover group-hover:opacity-85 transition"
@@ -57,7 +60,7 @@ onMounted(async () => {
               {{ story.title }}
             </span>
             <span class="block text-[10px] tracking-wider uppercase text-white/45 mt-1">
-              {{ [story.story_date, `${story.panel_count} panel`].filter(Boolean).join(' · ') }}
+              {{ [formatDate(story.story_date), `${story.panel_count} panel`].filter(Boolean).join(' · ') }}
             </span>
             <span v-if="story.participants" class="block text-xs text-white/55 mt-2">{{ story.participants }}</span>
           </span>

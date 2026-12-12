@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireAdmin } from './_lib/auth.js';
+import { parseId } from './_lib/validate.js';
 import { applyReadCacheHeaders } from './_lib/cache.js';
 import { createDivision, deleteDivision, listDivisions, updateDivision } from './_lib/db.js';
 
@@ -31,8 +32,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
-  const id = Number(req.query?.id);
-  if (!Number.isInteger(id) || id <= 0) {
+  const id = parseId(req.query?.id);
+  if (!id) {
     return res.status(400).json({ error: 'ID divisi tidak valid.' });
   }
 

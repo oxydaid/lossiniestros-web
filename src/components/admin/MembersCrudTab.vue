@@ -277,6 +277,7 @@ onMounted(loadMembers);
     <!-- Create / Edit Member Modal (Reka UI Dialog so SelectPortal never closes parent modal) -->
     <UiDialog
       v-model:open="editorOpen"
+      persistent
       :title="editingId !== null ? 'Edit Anggota' : 'Tambah Anggota Baru'"
       max-width-class="max-w-2xl"
     >

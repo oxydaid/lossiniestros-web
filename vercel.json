@@ -9,6 +9,18 @@
     }
   },
   "regions": ["sin1"],
+  "images": {
+    "sizes": [640],
+    "formats": ["image/webp"],
+    "minimumCacheTTL": 2678400,
+    "remotePatterns": [
+      {
+        "protocol": "https",
+        "hostname": "0qq9gzan39p6qimh.public.blob.vercel-storage.com",
+        "pathname": "^/los-siniestros/.*$"
+      }
+    ]
+  },
   "crons": [{ "path": "/api/upload", "schedule": "0 20 * * *" }],
   "rewrites": [
     {

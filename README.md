@@ -31,6 +31,11 @@
 
 ---
 
+### 🖼️ Galeri & SSRP
+- **Galeri** (`/gallery`, admin di `/admin/gallery`): foto dengan judul, kategori, dan tanggal.
+- **SSRP** (`/ssrp`, admin di `/admin/ssrp`): cerita berupa panel screenshot dengan chatlog (`/me`, `/do`, dialog) dan narasi pembuka markdown.
+- Thumbnail dibuat oleh Vercel Image Optimization. Kalau memakai Blob store sendiri, ganti `hostname` di `vercel.json` → `images.remotePatterns`; tanpa itu (atau di Docker) gambar asli yang dipakai.
+
 ## 🧰 Tech Stack
 
 | Layer | Teknologi |
@@ -57,7 +62,8 @@ los-siniestros/
 │   ├── members/             # index.ts (GET/POST), [id].ts (GET/PUT/DELETE)
 │   ├── content.ts           # GET/PUT konten beranda & Join Modal
 │   ├── health.ts            # Healthcheck endpoint (/api/health)
-│   └── upload.ts            # Upload gambar (Vercel Blob / Docker volume)
+│   ├── gallery.ts           # Galeri, dan SSRP lewat ?type=ssrp
+$1
 ├── public/
 │   ├── images/              # logo-lst.webp, hero.webp
 │   ├── favicon.svg

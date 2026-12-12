@@ -19,6 +19,8 @@ const props = withDefaults(
     maxWidthClass?: string;
     titleClass?: string;
     panelClass?: string;
+    /** Only the close and cancel buttons close it, so typed input is not lost by accident. */
+    persistent?: boolean;
   }>(),
   {
     title: '',
@@ -34,6 +36,10 @@ const emit = defineEmits<{
 }>();
 
 function handlePointerDownOutside(event: Event) {
+  if (props.persistent) {
+    event.preventDefault();
+    return;
+  }
   const target = event.target as HTMLElement | null;
   if (
     target?.closest('[data-reka-popper-content-wrapper]') ||
@@ -63,6 +69,7 @@ function handlePointerDownOutside(event: Event) {
             "
             @pointer-down-outside="handlePointerDownOutside"
             @interact-outside="handlePointerDownOutside"
+            @escape-key-down="(e: Event) => props.persistent && e.preventDefault()"
           >
             <div
               v-if="title || $slots.header"

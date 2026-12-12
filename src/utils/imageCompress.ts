@@ -150,7 +150,7 @@ export async function prepareImageForUpload(
       }
     }
 
-    if (bestBlob && preset === 'default' && bestBlob.size <= 4 * 1024 * 1024) {
+    if (bestBlob && preset === 'default' && bestBlob.size <= 3 * 1024 * 1024) {
       const dataBase64 = await blobToDataUrl(bestBlob);
       return {
         filename: `${baseName}.${cfg.ext}`,

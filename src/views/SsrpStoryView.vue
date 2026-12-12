@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import { useSeoMeta } from '@unhead/vue';
 import { ArrowLeft } from 'lucide-vue-next';
 import { api } from '@/services/api';
+import { formatDate } from '@/utils/date';
 import { useSiteStore } from '@/stores/siteStore';
 import { parseChatlog, type ChatKind } from '@/utils/chatlog';
 import { renderSafeMarkdown } from '@/utils/markdown';
@@ -56,7 +57,7 @@ onMounted(async () => {
     <article v-else-if="story" class="mt-6">
       <h1 class="font-heading text-4xl sm:text-6xl font-bold uppercase text-gold">{{ story.title }}</h1>
       <p class="text-xs text-white/50 mt-2">
-        {{ [story.story_date, story.participants].filter(Boolean).join(' · ') }}
+        {{ [formatDate(story.story_date), story.participants].filter(Boolean).join(' · ') }}
       </p>
 
       <div

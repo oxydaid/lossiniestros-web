@@ -19,6 +19,7 @@ import {
   DatePickerTrigger,
 } from 'reka-ui';
 import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-vue-next';
+import { formatDate } from '@/utils/date';
 
 // v-model is 'YYYY-MM-DD', or '' when no date is chosen.
 const props = defineProps<{ modelValue: string; id?: string }>();
@@ -26,15 +27,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
 
 const open = ref(false);
 const value = computed(() => (props.modelValue ? parseDate(props.modelValue) : undefined));
-const label = computed(() =>
-  props.modelValue
-    ? new Date(`${props.modelValue}T00:00:00`).toLocaleDateString('id-ID', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      })
-    : ''
-);
+const label = computed(() => formatDate(props.modelValue));
 
 function select(date: DateValue | undefined) {
   emit('update:modelValue', date ? date.toString() : '');

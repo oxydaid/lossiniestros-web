@@ -5,6 +5,7 @@ import { applyReadCacheHeaders } from './cache.js';
 import { createStory, deleteStory, getStory, listStories, updateStory } from './db.js';
 import type { PageMeta } from './og.js';
 import { deleteUnusedImage } from './storage.js';
+import { isValidDate, parseId } from './validate.js';
 import type { StoryPayload } from '../../src/types/content.js';
 
 const MAX_PANELS = 60;
@@ -19,7 +20,7 @@ function parsePayload(body: unknown): StoryPayload | string {
   const narrative = String(b.narrative ?? '').trim();
   if (!title) return 'Judul cerita wajib diisi.';
   if (narrative.length > MAX_TEXT) return `Narasi maksimal ${MAX_TEXT} karakter.`;
-  if (story_date && !/^\d{4}-\d{2}-\d{2}$/.test(story_date)) return 'Format tanggal tidak valid.';
+  if (story_date && !isValidDate(story_date)) return 'Format tanggal tidak valid.';
   if (!Array.isArray(b.panels) || b.panels.length === 0) return 'Cerita butuh minimal satu panel.';
   if (b.panels.length > MAX_PANELS) return `Maksimal ${MAX_PANELS} panel per cerita.`;
 
@@ -48,8 +49,7 @@ export async function storyPageMeta(pathname: string): Promise<PageMeta | undefi
 
 export async function handleStories(req: VercelRequest, res: VercelResponse) {
   const rawId = req.query?.id;
-  const id = Number(rawId);
-  const validId = Number.isInteger(id) && id > 0;
+  const id = parseId(rawId);
 
   if (req.method === 'GET') {
     const isFresh = String(req.query?.fresh ?? '') === '1';
@@ -58,7 +58,7 @@ export async function handleStories(req: VercelRequest, res: VercelResponse) {
       applyReadCacheHeaders(res, isFresh);
       return res.status(200).json({ items });
     }
-    const story = validId ? await getStory(id) : null;
+    const story = id ? await getStory(id) : null;
     if (!story) return res.status(404).json({ error: 'Cerita tidak ditemukan.' });
     applyReadCacheHeaders(res, isFresh);
     return res.status(200).json(story);
@@ -77,7 +77,7 @@ export async function handleStories(req: VercelRequest, res: VercelResponse) {
     return res.status(201).json(await createStory(payload));
   }
 
-  if (!validId) return res.status(400).json({ error: 'ID cerita tidak valid.' });
+  if (!id) return res.status(400).json({ error: 'ID cerita tidak valid.' });
 
   if (req.method === 'PUT') {
     const payload = parsePayload(req.body);

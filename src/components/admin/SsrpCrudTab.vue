@@ -2,6 +2,8 @@
 import { computed, onMounted, ref } from 'vue';
 import { ArrowDown, ArrowUp, Edit3, Plus, Trash2 } from 'lucide-vue-next';
 import { api } from '@/services/api';
+import { formatDate } from '@/utils/date';
+import { thumbUrl, useOriginal } from '@/utils/thumb';
 import { useSiteStore } from '@/stores/siteStore';
 import { useToastStore } from '@/stores/toastStore';
 import { renderSafeMarkdown } from '@/utils/markdown';
@@ -131,11 +133,11 @@ onMounted(loadItems);
     <ul v-else class="space-y-3">
       <li v-for="item in items" :key="item.id">
         <UiCard class="p-3 flex items-center gap-3">
-          <img :src="item.cover_url" alt="" loading="lazy" class="w-24 aspect-video object-cover shrink-0" />
+          <img :src="thumbUrl(item.cover_url)" @error="useOriginal($event, item.cover_url)" alt="" loading="lazy" class="w-24 aspect-video object-cover shrink-0" />
           <div class="min-w-0 flex-1">
             <p class="text-sm truncate">{{ item.title }}</p>
             <p class="text-[10px] uppercase tracking-wider text-white/45 truncate">
-              {{ [item.story_date, `${item.panel_count} panel`].filter(Boolean).join(' · ') }}
+              {{ [formatDate(item.story_date), `${item.panel_count} panel`].filter(Boolean).join(' · ') }}
             </p>
           </div>
           <UiButton variant="outline" size="icon" :aria-label="`Edit ${item.title}`" @click="openEdit(item)">
@@ -156,6 +158,7 @@ onMounted(loadItems);
 
     <UiDialog
       v-model:open="editorOpen"
+      persistent
       :title="editingId !== null ? 'Edit Cerita' : 'Tulis Cerita'"
       max-width-class="max-w-3xl"
     >

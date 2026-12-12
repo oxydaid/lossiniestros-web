@@ -2,6 +2,8 @@
 import { onMounted, ref } from 'vue';
 import { useSeoMeta } from '@unhead/vue';
 import { api } from '@/services/api';
+import { formatDate } from '@/utils/date';
+import { thumbUrl, useOriginal } from '@/utils/thumb';
 import { useSiteStore } from '@/stores/siteStore';
 import UiDialog from '@/components/ui/UiDialog.vue';
 import type { GalleryItem } from '@/types/content';
@@ -52,15 +54,6 @@ function selectCategory(value: string) {
   load();
 }
 
-function formatDate(value: string): string {
-  if (!value) return '';
-  return new Date(`${value}T00:00:00`).toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-}
-
 onMounted(() => load());
 </script>
 
@@ -102,7 +95,8 @@ onMounted(() => load());
           @click="selected = item"
         >
           <img
-            :src="item.image_url"
+            :src="thumbUrl(item.image_url)"
+            @error="useOriginal($event, item.image_url)"
             :alt="item.title"
             loading="lazy"
             class="w-full aspect-[4/3] object-cover group-hover:opacity-85 transition"

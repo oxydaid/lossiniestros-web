@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireAdmin } from './_lib/auth.js';
+import { isValidDate, parseId } from './_lib/validate.js';
 import { applyReadCacheHeaders } from './_lib/cache.js';
 import { createGalleryItem, deleteGalleryItem, listGallery, updateGalleryItem } from './_lib/db.js';
 import { handleStories } from './_lib/stories.js';
@@ -14,7 +15,7 @@ function parsePayload(body: unknown): GalleryPayload | string {
   const taken_at = String(b.taken_at ?? '').trim();
   if (!title) return 'Judul foto wajib diisi.';
   if (!/^(https?:\/\/|\/|data:image\/)/.test(image_url)) return 'Gambar wajib diisi (upload atau URL http/https).';
-  if (taken_at && !/^\d{4}-\d{2}-\d{2}$/.test(taken_at)) return 'Format tanggal tidak valid.';
+  if (taken_at && !isValidDate(taken_at)) return 'Format tanggal tidak valid.';
   return { title, image_url, category, taken_at };
 }
 
@@ -46,8 +47,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(201).json(await createGalleryItem(payload));
     }
 
-    const id = Number(req.query?.id);
-    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ID foto tidak valid.' });
+    const id = parseId(req.query?.id);
+    if (!id) return res.status(400).json({ error: 'ID foto tidak valid.' });
 
     if (req.method === 'PUT') {
       const payload = parsePayload(req.body);
