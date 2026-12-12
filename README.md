@@ -174,6 +174,7 @@ Pastikan variabel berikut sudah terisi di **Vercel → Settings → Environment 
 | `BLOB_READ_WRITE_TOKEN` | ✅ Ya | Token Vercel Blob Storage untuk fitur upload gambar |
 | `ADMIN_PASSWORD` | ✅ Ya | Password login untuk mengakses `/admin` |
 | `JWT_SECRET` | ✅ Ya | Kunci rahasia penandatangan cookie sesi admin (min. 32 karakter acak) |
+| `CRON_SECRET` | Vercel | Kunci cron harian (03.00 WIB) yang menghapus file Blob tak terpakai berumur > 24 jam. Jangan pakai Blob store yang sama dengan lokal/preview yang databasenya berbeda. |
 
 **Cara cepat membuat `JWT_SECRET` acak lewat terminal:**
 ```bash

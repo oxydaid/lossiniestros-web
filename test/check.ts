@@ -16,6 +16,7 @@ delete process.env.VERCEL;
 const db = await import('../api/_lib/db');
 const auth = (await import('../api/auth/[action]')).default;
 const upload = (await import('../api/upload')).default;
+const { selectOrphanUrls } = await import('../api/_lib/storage');
 const { signAdminToken } = await import('../api/_lib/auth');
 
 async function call(handler: (q: VercelRequest, s: VercelResponse) => unknown, req: object) {
@@ -42,6 +43,27 @@ test('login: locks after 5 failures', async () => {
   for (let i = 0; i < 5; i++) assert.equal((await login('wrong', 'a')).code, 401);
   assert.equal((await login('right', 'a')).code, 429);
   assert.equal((await login('right', 'b')).code, 200);
+});
+
+test('cleanup: deletes only old, unreferenced files', () => {
+  const now = Date.now();
+  const old = new Date(now - 48 * 3600_000);
+  const blobs = [
+    { url: 'https://x/used.png', uploadedAt: old },
+    { url: 'https://x/unused.png', uploadedAt: old },
+    { url: 'https://x/new.png', uploadedAt: new Date(now) },
+  ];
+  assert.deepEqual(selectOrphanUrls(blobs, '"![a](https://x/used.png)"', now), ['https://x/unused.png']);
+});
+
+test('cleanup: needs the cron secret and a database', async () => {
+  const run = (authorization?: string) => call(upload, { method: 'GET', headers: { authorization } });
+  assert.equal((await run('Bearer undefined')).code, 401);
+  process.env.CRON_SECRET = 's';
+  assert.equal((await run('Bearer wrong')).code, 401);
+  process.env.BLOB_READ_WRITE_TOKEN = 't';
+  assert.equal((await run('Bearer s')).code, 503);
+  delete process.env.BLOB_READ_WRITE_TOKEN;
 });
 
 test('upload: extension follows content type', async () => {

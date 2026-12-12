@@ -3,6 +3,8 @@
   "framework": "vite",
   "installCommand": "pnpm install",
   "buildCommand": "pnpm build",
+  "regions": ["sin1"],
+  "crons": [{ "path": "/api/upload", "schedule": "0 20 * * *" }],
   "rewrites": [
     {
       "source": "/api/divisions/:id",
@@ -18,6 +20,15 @@
     }
   ],
   "headers": [
+    {
+      "source": "/images/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
     {
       "source": "/assets/(.*)",
       "headers": [

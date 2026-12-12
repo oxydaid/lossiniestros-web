@@ -43,6 +43,19 @@ export async function deleteManagedImage(url: string | undefined | null): Promis
   return false;
 }
 
+const ORPHAN_MIN_AGE_MS = 24 * 60 * 60 * 1000;
+
+// Young files are kept: they may belong to a form that has not been saved yet.
+export function selectOrphanUrls(
+  blobs: { url: string; uploadedAt: Date }[],
+  references: string,
+  now = Date.now()
+): string[] {
+  return blobs
+    .filter((b) => now - b.uploadedAt.getTime() > ORPHAN_MIN_AGE_MS && !references.includes(b.url))
+    .map((b) => b.url);
+}
+
 export function collectSiteImageUrls(content: SiteContent): Set<string> {
   const urls = [
     content.brand?.logoUrl,
