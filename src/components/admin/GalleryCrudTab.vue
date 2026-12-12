@@ -7,6 +7,7 @@ import { useToastStore } from '@/stores/toastStore';
 import ImageInput from '@/components/admin/ImageInput.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
+import UiDatePicker from '@/components/ui/UiDatePicker.vue';
 import UiDialog from '@/components/ui/UiDialog.vue';
 import UiInput from '@/components/ui/UiInput.vue';
 import UiLabel from '@/components/ui/UiLabel.vue';
@@ -164,7 +165,7 @@ onMounted(loadItems);
           </div>
           <div>
             <UiLabel for="gallery-date">Tanggal</UiLabel>
-            <UiInput id="gallery-date" v-model="form.taken_at" type="date" />
+            <UiDatePicker id="gallery-date" v-model="form.taken_at" />
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">

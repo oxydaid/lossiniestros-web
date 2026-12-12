@@ -77,6 +77,8 @@ export interface StoryPayload {
   /** YYYY-MM-DD, or '' when unknown */
   story_date: string;
   participants: string;
+  /** Markdown opening text, or '' */
+  narrative: string;
   panels: StoryPanel[];
 }
 

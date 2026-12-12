@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { useSeoMeta } from '@unhead/vue';
 import { ArrowLeft } from 'lucide-vue-next';
 import { api } from '@/services/api';
 import { useSiteStore } from '@/stores/siteStore';
 import { parseChatlog, type ChatKind } from '@/utils/chatlog';
+import { renderSafeMarkdown } from '@/utils/markdown';
 import type { Story } from '@/types/content';
 
 const route = useRoute();
@@ -13,6 +14,9 @@ const siteStore = useSiteStore();
 const story = ref<Story | null>(null);
 const loading = ref(true);
 const errorMessage = ref('');
+const narrativeHtml = computed(() =>
+  story.value?.narrative ? renderSafeMarkdown(story.value.narrative) : ''
+);
 
 const lineClass: Record<ChatKind, string> = {
   me: 'text-[#c2a2da]',
@@ -54,6 +58,12 @@ onMounted(async () => {
       <p class="text-xs text-white/50 mt-2">
         {{ [story.story_date, story.participants].filter(Boolean).join(' · ') }}
       </p>
+
+      <div
+        v-if="narrativeHtml"
+        class="mt-6 prose prose-sm sm:prose-base prose-invert prose-cartel max-w-none leading-relaxed"
+        v-html="narrativeHtml"
+      />
 
       <figure v-for="(panel, index) in story.panels" :key="index" class="mt-8 border border-white/10 bg-surface">
         <img

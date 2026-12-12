@@ -142,7 +142,8 @@ test('ssrp: save, preview meta, and image cleanup', async () => {
   assert.equal((await send('POST', {}, { title: 't', panels })).code, 201);
   assert.equal((await storyPageMeta('/ssrp/1'))?.image, '/uploads/panel.png');
   assert.ok((await db.readReferences()).includes('/uploads/panel.png'));
-  assert.equal((await send('PUT', { id: '1' }, { title: 't2', panels })).code, 200);
+  assert.equal((await send('PUT', { id: '1' }, { title: 't2', narrative: '**pembuka**', panels })).code, 200);
+  assert.equal((await db.getStory(1))?.narrative, '**pembuka**');
   await fs.access(file);
   assert.equal((await send('DELETE', { id: '1' })).code, 200);
   await assert.rejects(fs.access(file));

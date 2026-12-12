@@ -161,7 +161,8 @@ function handleClearImage() {
             <UiInput
               :id="id"
               :model-value="modelValue"
-              type="url"
+              type="text"
+              inputmode="url"
               placeholder="https://..."
               class="h-9 text-xs"
               @update:model-value="(v) => emit('update:modelValue', v)"

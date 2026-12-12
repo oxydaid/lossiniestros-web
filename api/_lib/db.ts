@@ -150,6 +150,8 @@ async function createStoriesTable(sql: SqlTag): Promise<void> {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `;
+  // Tables created before this column existed.
+  await sql`ALTER TABLE stories ADD COLUMN IF NOT EXISTS narrative TEXT NOT NULL DEFAULT ''`;
 }
 
 export async function ensureSchemaAndSeed(): Promise<void> {
@@ -166,13 +168,17 @@ export async function ensureSchemaAndSeed(): Promise<void> {
           to_regclass('public.divisions') AS d,
           to_regclass('public.ranks') AS r,
           to_regclass('public.gallery') AS g,
-          to_regclass('public.stories') AS st
+          to_regclass('public.stories') AS st,
+          EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'stories' AND column_name = 'narrative'
+          ) AS sn
       `;
       const row = check[0];
       if (row?.s && row?.m && row?.d && row?.r) {
         // Only add newer tables here: re-seeding would restore rows the admin deleted.
         if (!row.g) await createGalleryTable(sql);
-        if (!row.st) await createStoriesTable(sql);
+        if (!row.sn) await createStoriesTable(sql);
         return;
       }
 
@@ -1003,6 +1009,7 @@ function toStory(r: Record<string, unknown>): Story {
     title: String(r.title ?? ''),
     story_date: String(r.story_date ?? ''),
     participants: String(r.participants ?? ''),
+    narrative: String(r.narrative ?? ''),
     panels: (r.panels ?? []) as Story['panels'],
   };
 }
@@ -1016,14 +1023,14 @@ async function readStories(): Promise<Story[]> {
   }
   await ensureSchemaAndSeed();
   const rows = await sql`
-    SELECT id, title, story_date, participants, panels FROM stories ORDER BY story_date DESC, id DESC
+    SELECT id, title, story_date, participants, narrative, panels FROM stories ORDER BY story_date DESC, id DESC
   `;
   return rows.map(toStory);
 }
 
 // shortcut: reads every panel to build the list; select only the cover in SQL past a few hundred stories.
 export async function listStories(): Promise<StorySummary[]> {
-  return (await readStories()).map(({ panels, ...story }) => ({
+  return (await readStories()).map(({ panels, narrative, ...story }) => ({
     ...story,
     cover_url: panels[0]?.image_url ?? '',
     panel_count: panels.length,
@@ -1038,7 +1045,7 @@ export async function getStory(id: number): Promise<Story | null> {
   }
   await ensureSchemaAndSeed();
   const rows = await sql`
-    SELECT id, title, story_date, participants, panels FROM stories WHERE id = ${id} LIMIT 1
+    SELECT id, title, story_date, participants, narrative, panels FROM stories WHERE id = ${id} LIMIT 1
   `;
   return rows[0] ? toStory(rows[0]) : null;
 }
@@ -1055,9 +1062,9 @@ export async function createStory(p: StoryPayload): Promise<Story> {
   }
   await ensureSchemaAndSeed();
   const rows = await sql`
-    INSERT INTO stories (title, story_date, participants, panels)
-    VALUES (${p.title}, ${p.story_date}, ${p.participants}, ${JSON.stringify(p.panels)}::jsonb)
-    RETURNING id, title, story_date, participants, panels
+    INSERT INTO stories (title, story_date, participants, narrative, panels)
+    VALUES (${p.title}, ${p.story_date}, ${p.participants}, ${p.narrative}, ${JSON.stringify(p.panels)}::jsonb)
+    RETURNING id, title, story_date, participants, narrative, panels
   `;
   return toStory(rows[0]);
 }
@@ -1078,10 +1085,10 @@ export async function updateStory(
   }
   const rows = await sql`
     UPDATE stories
-    SET title = ${p.title}, story_date = ${p.story_date}, participants = ${p.participants},
+    SET title = ${p.title}, story_date = ${p.story_date}, participants = ${p.participants}, narrative = ${p.narrative},
         panels = ${JSON.stringify(p.panels)}::jsonb
     WHERE id = ${id}
-    RETURNING id, title, story_date, participants, panels
+    RETURNING id, title, story_date, participants, narrative, panels
   `;
   return rows[0] ? { story: toStory(rows[0]), previous } : null;
 }
@@ -1098,7 +1105,7 @@ export async function deleteStory(id: number): Promise<Story | null> {
   }
   await ensureSchemaAndSeed();
   const rows = await sql`
-    DELETE FROM stories WHERE id = ${id} RETURNING id, title, story_date, participants, panels
+    DELETE FROM stories WHERE id = ${id} RETURNING id, title, story_date, participants, narrative, panels
   `;
   return rows[0] ? toStory(rows[0]) : null;
 }

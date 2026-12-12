@@ -16,7 +16,9 @@ function parsePayload(body: unknown): StoryPayload | string {
   const title = String(b.title ?? '').trim();
   const story_date = String(b.story_date ?? '').trim();
   const participants = String(b.participants ?? '').trim();
+  const narrative = String(b.narrative ?? '').trim();
   if (!title) return 'Judul cerita wajib diisi.';
+  if (narrative.length > MAX_TEXT) return `Narasi maksimal ${MAX_TEXT} karakter.`;
   if (story_date && !/^\d{4}-\d{2}-\d{2}$/.test(story_date)) return 'Format tanggal tidak valid.';
   if (!Array.isArray(b.panels) || b.panels.length === 0) return 'Cerita butuh minimal satu panel.';
   if (b.panels.length > MAX_PANELS) return `Maksimal ${MAX_PANELS} panel per cerita.`;
@@ -27,7 +29,7 @@ function parsePayload(body: unknown): StoryPayload | string {
   }));
   if (panels.some((p) => !IMAGE_URL.test(p.image_url))) return 'Setiap panel wajib punya gambar.';
   if (panels.some((p) => p.text.length > MAX_TEXT)) return `Teks panel maksimal ${MAX_TEXT} karakter.`;
-  return { title, story_date, participants, panels };
+  return { title, story_date, participants, narrative, panels };
 }
 
 /** Link preview for a single story page, so Discord shows its title and first photo. */

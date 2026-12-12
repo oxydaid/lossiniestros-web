@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { ArrowDown, ArrowUp, Edit3, Plus, Trash2 } from 'lucide-vue-next';
 import { api } from '@/services/api';
 import { useSiteStore } from '@/stores/siteStore';
 import { useToastStore } from '@/stores/toastStore';
+import { renderSafeMarkdown } from '@/utils/markdown';
 import ImageInput from '@/components/admin/ImageInput.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
+import UiDatePicker from '@/components/ui/UiDatePicker.vue';
 import UiDialog from '@/components/ui/UiDialog.vue';
 import UiInput from '@/components/ui/UiInput.vue';
 import UiLabel from '@/components/ui/UiLabel.vue';
@@ -26,8 +28,10 @@ const deleteTarget = ref<StorySummary | null>(null);
 // `key` keeps each panel's inputs with it when panels are moved or removed.
 let panelKey = 0;
 const newPanel = (panel: StoryPanel = { image_url: '', text: '' }) => ({ ...panel, key: ++panelKey });
-const emptyForm = () => ({ title: '', story_date: '', participants: '', panels: [newPanel()] });
+const emptyForm = () => ({ title: '', story_date: '', participants: '', narrative: '', panels: [newPanel()] });
 const form = ref(emptyForm());
+const showPreview = ref(false);
+const previewHtml = computed(() => renderSafeMarkdown(form.value.narrative));
 
 async function loadItems() {
   loading.value = true;
@@ -43,6 +47,7 @@ async function loadItems() {
 function openCreate() {
   editingId.value = null;
   form.value = emptyForm();
+  showPreview.value = false;
   editorOpen.value = true;
 }
 
@@ -54,8 +59,10 @@ async function openEdit(item: StorySummary) {
       title: story.title,
       story_date: story.story_date,
       participants: story.participants,
+      narrative: story.narrative,
       panels: story.panels.map(newPanel),
     };
+    showPreview.value = false;
     editorOpen.value = true;
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Gagal membuka cerita.');
@@ -160,12 +167,38 @@ onMounted(loadItems);
         <div class="grid sm:grid-cols-2 gap-4">
           <div>
             <UiLabel for="story-date">Tanggal</UiLabel>
-            <UiInput id="story-date" v-model="form.story_date" type="date" />
+            <UiDatePicker id="story-date" v-model="form.story_date" />
           </div>
           <div>
             <UiLabel for="story-participants">Anggota Terlibat</UiLabel>
             <UiInput id="story-participants" v-model="form.participants" type="text" placeholder="Nama IC, Nama IC" />
           </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between gap-2">
+            <UiLabel for="story-narrative">Narasi Pembuka (Markdown, opsional)</UiLabel>
+            <button
+              type="button"
+              class="text-[11px] uppercase tracking-wider text-gold hover:underline cursor-pointer"
+              @click="showPreview = !showPreview"
+            >
+              {{ showPreview ? 'Edit' : 'Preview' }}
+            </button>
+          </div>
+          <UiTextarea
+            v-if="!showPreview"
+            id="story-narrative"
+            v-model="form.narrative"
+            rows="5"
+            class="font-mono text-xs"
+            placeholder="## Malam di Pelabuhan&#10;Cerita dibuka ketika **Carlos** menerima kabar..."
+          />
+          <div
+            v-else
+            class="rounded-md bg-dark border border-white/15 p-4 max-h-60 overflow-y-auto prose prose-sm prose-invert prose-cartel max-w-none"
+            v-html="previewHtml"
+          />
         </div>
 
         <fieldset
