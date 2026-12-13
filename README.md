@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🦅 LOS SINIESTROS — LST | Vice Side
+# NO MERCY MOB — NMM | Vice Side
 
 **Website Profil Resmi Kartel GTA SA:MP Roleplay**  
 *Power is built through discipline. Loyalty is our foundation. Legacy is our destination.*
@@ -65,8 +65,7 @@ los-siniestros/
 │   ├── gallery.ts           # Galeri, dan SSRP lewat ?type=ssrp
 $1
 ├── public/
-│   ├── images/              # logo-lst.webp, hero.webp
-│   ├── favicon.svg
+│   ├── images/              # emblem.webp, favicon.png, hero.webp, nmm.webp
 │   ├── robots.txt
 │   └── sitemap.xml
 ├── src/
@@ -284,6 +283,6 @@ Cocok jika kamu sudah memakai **Neon PostgreSQL** (dan opsional **Vercel Blob**)
 
 <div align="center">
 
-*Loyalty Above Everything — Los Siniestros (LST)*
+*Loyalty Above Everything — No Mercy Mob (NMM)*
 
 </div>

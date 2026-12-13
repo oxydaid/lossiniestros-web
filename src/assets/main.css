@@ -2,13 +2,13 @@
 @plugin "@tailwindcss/typography";
 
 @theme {
-  --color-dark: #171614;
-  --color-surface: #211E19;
-  --color-surface2: #29241E;
-  --color-accent: #A96530;
-  --color-gold: #C99A54;
-  --color-cream: #E8DFD0;
-  --color-muted: #92877A;
+  --color-dark: #141012;
+  --color-surface: #1F181B;
+  --color-surface2: #2B2024;
+  --color-accent: #9D2A2A;
+  --color-gold: #DA4E4E;
+  --color-cream: #F0E6E8;
+  --color-muted: #9A8589;
 
   --font-heading: "Barlow Condensed", sans-serif;
   --font-body: "DM Sans", sans-serif;

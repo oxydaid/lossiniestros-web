@@ -29,7 +29,7 @@ const PRESET_CONFIG: Record<
     maxBytes: 198 * 1024, // Strictly < 200 KB
     targetMime: 'image/jpeg', // Universally recognized by WhatsApp, Discord, FB, Telegram, X
     ext: 'jpg',
-    fillBackground: '#171614',
+    fillBackground: '#141012',
   },
 };
 

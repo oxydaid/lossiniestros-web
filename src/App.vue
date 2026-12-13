@@ -20,9 +20,10 @@ const isAdminRoute = computed(() => {
   return false;
 });
 
+// Until content arrives, keep the colours the server injected into the page.
 watch(
-  () => siteStore.content.theme,
-  (theme) => applyThemePalette(theme),
+  () => siteStore.loaded && siteStore.content.theme,
+  (theme) => theme && applyThemePalette(theme),
   { deep: true, immediate: true }
 );
 

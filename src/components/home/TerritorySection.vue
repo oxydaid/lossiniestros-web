@@ -23,7 +23,7 @@ const territory = computed(() => siteStore.content.territory);
     />
 
     <div class="max-w-7xl mx-auto w-full px-6 lg:px-10 py-20 sm:py-24 relative z-10">
-      <div class="grid lg:grid-cols-12 gap-10 lg:gap-12 items-end">
+      <div class="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
         <div class="lg:col-span-6">
           <p class="text-gold text-[10px] tracking-[.35em] uppercase mb-6">
             {{ territory.eyebrow }}

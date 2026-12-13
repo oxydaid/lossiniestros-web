@@ -271,7 +271,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Los Siniestros server running on http://${HOST}:${PORT}`);
+  console.log(`No Mercy Mob server running on http://${HOST}:${PORT}`);
 });
 
 async function shutdown(signal: string) {

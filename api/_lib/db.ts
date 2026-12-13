@@ -318,7 +318,12 @@ export async function ensureSchemaAndSeed(): Promise<void> {
 function deepMergeContent(base: SiteContent, incoming: Partial<SiteContent>): SiteContent {
   return {
     theme: { ...base.theme, ...(incoming.theme ?? {}) },
-    brand: { ...base.brand, ...(incoming.brand ?? {}) },
+    brand: {
+      ...base.brand,
+      ...(incoming.brand ?? {}),
+      // The old default logo file no longer ships; stored content may still point at it.
+      ...(incoming.brand?.logoUrl === '/images/logo-lst.webp' ? { logoUrl: base.brand.logoUrl } : {}),
+    },
     hero: { ...base.hero, ...(incoming.hero ?? {}) },
     identity: {
       ...base.identity,

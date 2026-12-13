@@ -25,14 +25,14 @@ const isAnchorLink = computed(() => hero.value.primaryBtnHref.startsWith('#'));
       class="absolute inset-0 hidden md:block pointer-events-none"
       style="
         background:
-          linear-gradient(180deg, rgba(23, 22, 20, 0.85) 0%, rgba(23, 22, 20, 0.55) 45%, #171614 100%),
-          linear-gradient(90deg, rgba(23, 22, 20, 0.55) 0%, rgba(23, 22, 20, 0.78) 55%, rgba(23, 22, 20, 0.94) 100%);
+          linear-gradient(180deg, color-mix(in srgb, var(--color-dark) 85%, transparent) 0%, color-mix(in srgb, var(--color-dark) 55%, transparent) 45%, var(--color-dark) 100%),
+          linear-gradient(90deg, color-mix(in srgb, var(--color-dark) 55%, transparent) 0%, color-mix(in srgb, var(--color-dark) 78%, transparent) 55%, color-mix(in srgb, var(--color-dark) 94%, transparent) 100%);
       "
     />
     <div
       class="absolute inset-0 md:hidden pointer-events-none"
       style="
-        background: linear-gradient(180deg, rgba(23, 22, 20, 0.72) 0%, rgba(23, 22, 20, 0.85) 55%, #171614 100%);
+        background: linear-gradient(180deg, color-mix(in srgb, var(--color-dark) 72%, transparent) 0%, color-mix(in srgb, var(--color-dark) 85%, transparent) 55%, var(--color-dark) 100%);
       "
     />
 
@@ -50,7 +50,7 @@ const isAnchorLink = computed(() => hero.value.primaryBtnHref.startsWith('#'));
           />
           <img
             :src="hero.characterImageUrl"
-            :alt="`${brand.name} Cartel Artwork`"
+            :alt="`${brand.name} Artwork`"
             fetchpriority="high"
             decoding="async"
             class="relative z-10 w-full max-w-[340px] sm:max-w-[440px] md:max-w-full h-auto object-contain drop-shadow-[0_24px_48px_rgba(0,0,0,0.85)] select-none"

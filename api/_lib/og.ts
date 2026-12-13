@@ -146,17 +146,17 @@ const HEX_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
 function buildDynamicThemeStyle(content: SiteContent): { dark: string; styleTag: string } {
   const t = content.theme;
-  if (!t) return { dark: '#171614', styleTag: '' };
+  if (!t) return { dark: '#141012', styleTag: '' };
   const safe = (v: unknown, fb: string) => (typeof v === 'string' && HEX_RE.test(v.trim()) ? v.trim() : fb);
-  const dark = safe(t.dark, '#171614');
+  const dark = safe(t.dark, '#141012');
   const vars = [
     `--color-dark:${dark}`,
-    `--color-surface:${safe(t.surface, '#211E19')}`,
-    `--color-surface2:${safe(t.surface2, '#29241E')}`,
-    `--color-accent:${safe(t.accent, '#A96530')}`,
-    `--color-gold:${safe(t.gold, '#C99A54')}`,
-    `--color-cream:${safe(t.cream, '#E8DFD0')}`,
-    `--color-muted:${safe(t.muted, '#92877A')}`,
+    `--color-surface:${safe(t.surface, '#1F181B')}`,
+    `--color-surface2:${safe(t.surface2, '#2B2024')}`,
+    `--color-accent:${safe(t.accent, '#9D2A2A')}`,
+    `--color-gold:${safe(t.gold, '#DA4E4E')}`,
+    `--color-cream:${safe(t.cream, '#F0E6E8')}`,
+    `--color-muted:${safe(t.muted, '#9A8589')}`,
   ].join(';');
   return { dark, styleTag: `<style id="lst-dynamic-theme">:root{${vars}}</style>` };
 }

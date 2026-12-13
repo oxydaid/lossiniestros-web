@@ -12,7 +12,7 @@ const auth = useAuthStore();
 const toast = useToastStore();
 
 useSeoMeta({
-  title: 'Admin Login — Los Siniestros',
+  title: 'Admin Login — No Mercy Mob',
   robots: 'noindex, nofollow',
 });
 
@@ -54,8 +54,8 @@ async function handleSubmit() {
         </RouterLink>
 
         <img
-          src="/images/logo-lst.webp"
-          alt="Los Siniestros"
+          src="/images/emblem.webp"
+          alt="No Mercy Mob"
           class="h-10 w-auto object-contain"
         />
       </div>

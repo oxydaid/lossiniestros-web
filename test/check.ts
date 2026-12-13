@@ -158,6 +158,12 @@ test('validate: ids and calendar days', async () => {
   assert.ok(!isValidDate('2026-02-31'));
 });
 
+test('content: the removed default logo maps to the new one', async () => {
+  await fs.rm(dbFile, { force: true });
+  await db.updateSiteContent({ brand: { logoUrl: '/images/logo-lst.webp' } as never });
+  assert.equal((await db.getSiteContent()).brand.logoUrl, '/images/emblem.webp');
+});
+
 test('thumbnail: only blob images go through the optimizer', async () => {
   const { thumbUrl } = await import('../src/utils/thumb');
   assert.match(thumbUrl('https://s.public.blob.vercel-storage.com/a.webp'), /^\/_vercel\/image\?url=https%3A/);
@@ -245,7 +251,7 @@ test('backup & restore: exports complete snapshot and restores state', async () 
   const cookies = { lst_admin_session: await signAdminToken() };
 
   // Customize theme and create a member
-  await db.updateSiteContent({ theme: { gold: '#D94E5C' } as never });
+  await db.updateSiteContent({ theme: { gold: '#4ABA8A' } as never });
   await db.createMember({
     ic_name: 'Backup Test',
     avatar_url: 'https://example.com/a.jpg',
@@ -264,12 +270,12 @@ test('backup & restore: exports complete snapshot and restores state', async () 
   assert.equal(backupRes.code, 200);
   const snapshot = backupRes.body as unknown as { schemaVersion: number; data: { siteContent: { theme: { gold: string } }; members: { ic_name: string }[] } };
   assert.equal(snapshot.schemaVersion, 1);
-  assert.equal(snapshot.data.siteContent.theme.gold, '#D94E5C');
+  assert.equal(snapshot.data.siteContent.theme.gold, '#4ABA8A');
   assert.ok(snapshot.data.members.some((m) => m.ic_name === 'Backup Test'));
 
   // Wipe/reset db file and restore from snapshot
   await fs.rm(dbFile, { force: true });
-  assert.equal((await db.getSiteContent()).theme.gold, '#C99A54');
+  assert.equal((await db.getSiteContent()).theme.gold, '#DA4E4E');
 
   const restoreRes = await call(contentApi, {
     method: 'POST',
@@ -278,7 +284,7 @@ test('backup & restore: exports complete snapshot and restores state', async () 
     body: { backup: snapshot, mode: 'full' },
   });
   assert.equal(restoreRes.code, 200);
-  assert.equal((await db.getSiteContent()).theme.gold, '#D94E5C');
+  assert.equal((await db.getSiteContent()).theme.gold, '#4ABA8A');
   const membersAfter = await db.listMembers({ limit: 50, page: 1 });
   assert.ok(membersAfter.items.some((m) => m.ic_name === 'Backup Test'));
 

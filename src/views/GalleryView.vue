@@ -84,7 +84,7 @@ onMounted(() => load());
 <template>
   <main class="max-w-7xl w-full mx-auto px-6 lg:px-10 py-14">
     <div class="border-b border-white/10 pb-8">
-      <p class="text-gold text-[10px] tracking-[.35em] uppercase">Cartel Archive</p>
+      <p class="text-gold text-[10px] tracking-[.35em] uppercase">Gang Archive</p>
       <h1 class="font-heading text-5xl sm:text-7xl font-bold uppercase mt-2">
         OUR <span class="text-gold">GALLERY.</span>
       </h1>

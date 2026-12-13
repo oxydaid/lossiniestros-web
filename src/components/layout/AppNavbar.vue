@@ -103,7 +103,7 @@ function handleJoinClick() {
           v-if="brand.logoUrl"
           :src="brand.logoUrl"
           :alt="brand.name"
-          width="933"
+          width="500"
           height="500"
           class="h-8 sm:h-10 w-auto object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.75)]"
         />
@@ -209,7 +209,7 @@ function handleJoinClick() {
                   v-if="brand.logoUrl"
                   :src="brand.logoUrl"
                   :alt="brand.name"
-                  width="933"
+                  width="500"
                   height="500"
                   class="h-8 w-auto object-contain"
                 />

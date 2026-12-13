@@ -64,9 +64,9 @@ async function notifyDiscordWebhook(app: RecruitmentApplication): Promise<void> 
     const webhookUrl = (content?.joinModal?.discordWebhookUrl || process.env.DISCORD_RECRUITMENT_WEBHOOK_URL || '').trim();
     if (!webhookUrl || !isDiscordWebhookUrl(webhookUrl)) return;
 
-    const goldHex = (content?.theme?.gold || '#C99A54').replace('#', '');
-    const colorInt = /^[0-9a-fA-F]{6}$/.test(goldHex) ? parseInt(goldHex, 16) : 0xc99a54;
-    const brandName = content?.brand?.name || 'Los Siniestros';
+    const goldHex = (content?.theme?.gold || '#DA4E4E').replace('#', '');
+    const colorInt = /^[0-9a-fA-F]{6}$/.test(goldHex) ? parseInt(goldHex, 16) : 0xda4e4e;
+    const brandName = content?.brand?.name || 'No Mercy Mob';
 
     await fetch(webhookUrl, {
       method: 'POST',

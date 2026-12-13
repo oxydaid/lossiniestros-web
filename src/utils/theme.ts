@@ -1,13 +1,13 @@
 import type { ThemePalette } from '@/types/content';
 
 export const DEFAULT_THEME_PALETTE: ThemePalette = {
-  dark: '#171614',
-  surface: '#211E19',
-  surface2: '#29241E',
-  accent: '#A96530',
-  gold: '#C99A54',
-  cream: '#E8DFD0',
-  muted: '#92877A',
+  dark: '#141012',
+  surface: '#1F181B',
+  surface2: '#2B2024',
+  accent: '#9D2A2A',
+  gold: '#DA4E4E',
+  cream: '#F0E6E8',
+  muted: '#9A8589',
 };
 
 export interface ThemePreset {
@@ -19,29 +19,29 @@ export interface ThemePreset {
 
 export const THEME_PRESETS: ThemePreset[] = [
   {
-    id: 'cartel-gold',
-    name: 'Cartel Gold (Default)',
-    description: 'Palet emas hangat & obsidian klasik Los Siniestros.',
+    id: 'no-mercy-red',
+    name: 'No Mercy Red (Default)',
+    description: 'Merah darah di atas hitam, sesuai emblem No Mercy Mob.',
     palette: { ...DEFAULT_THEME_PALETTE },
   },
   {
-    id: 'crimson-syndicate',
-    name: 'Crimson Syndicate',
-    description: 'Merah darah tegas untuk faksi berhaluan agresif.',
+    id: 'classic-gold',
+    name: 'Classic Gold',
+    description: 'Palet emas hangat dan obsidian klasik.',
     palette: {
-      dark: '#141012',
-      surface: '#1F181B',
-      surface2: '#2B2024',
-      accent: '#9E2A3B',
-      gold: '#D94E5C',
-      cream: '#F0E6E8',
-      muted: '#9A8589',
+      dark: '#171614',
+      surface: '#211E19',
+      surface2: '#29241E',
+      accent: '#A96530',
+      gold: '#C99A54',
+      cream: '#E8DFD0',
+      muted: '#92877A',
     },
   },
   {
     id: 'emerald-vice',
     name: 'Emerald Vice',
-    description: 'Hijau zamrud gelap bernuansa Vice City & kartel klasik.',
+    description: 'Hijau zamrud gelap bernuansa Vice City klasik.',
     palette: {
       dark: '#101614',
       surface: '#17211E',

@@ -127,7 +127,7 @@ async function handleSave() {
               id="seo-site-title"
               v-model="seoForm.siteTitle"
               type="text"
-              placeholder="Los Siniestros — LST | Vice Side"
+              placeholder="No Mercy Mob — NMM | Vice Side"
             />
           </div>
 
@@ -147,7 +147,7 @@ async function handleSave() {
               id="seo-meta-desc"
               v-model="seoForm.metaDescription"
               rows="3"
-              placeholder="Deskripsi singkat tentang faksi Los Siniestros..."
+              placeholder="Deskripsi singkat tentang faksi No Mercy Mob..."
             />
           </div>
 
@@ -157,7 +157,7 @@ async function handleSave() {
               id="seo-keywords"
               v-model="seoForm.keywords"
               type="text"
-              placeholder="Los Siniestros, LST, GTA SAMP Roleplay, Vice Side"
+              placeholder="No Mercy Mob, NMM, GTA SAMP Roleplay, Vice Side"
             />
           </div>
 

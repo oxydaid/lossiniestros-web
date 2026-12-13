@@ -30,7 +30,7 @@ const toast = useToastStore();
 
 useSeoMeta({
   title: () =>
-    route.meta.title ? `${String(route.meta.title)} — Admin Los Siniestros` : 'Admin Dashboard — Los Siniestros',
+    route.meta.title ? `${String(route.meta.title)} — Admin No Mercy Mob` : 'Admin Dashboard — No Mercy Mob',
   robots: 'noindex, nofollow',
 });
 
@@ -76,7 +76,7 @@ onMounted(() => {
     <!-- Desktop Persistent Left Sidebar -->
     <aside class="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-surface border-r border-white/10 z-30">
       <div class="h-18 px-5 border-b border-white/10 flex items-center gap-3">
-        <img src="/images/logo-lst.webp" alt="Los Siniestros" class="h-8 w-auto object-contain" />
+        <img src="/images/emblem.webp" alt="No Mercy Mob" class="h-8 w-auto object-contain" />
         <div class="min-w-0">
           <p class="font-heading text-lg font-bold uppercase tracking-wider leading-tight">
             ADMIN <span class="text-gold">PANEL</span>
@@ -182,7 +182,7 @@ onMounted(() => {
             <DialogPanel class="relative flex w-72 max-w-[82vw] flex-col bg-surface border-r border-gold/25 shadow-2xl">
               <div class="h-16 px-4 border-b border-white/10 flex items-center justify-between">
                 <div class="flex items-center gap-2.5">
-                  <img src="/images/logo-lst.webp" alt="Los Siniestros" class="h-8 w-auto object-contain" />
+                  <img src="/images/emblem.webp" alt="No Mercy Mob" class="h-8 w-auto object-contain" />
                   <span class="font-heading text-lg font-bold uppercase text-gold">Admin</span>
                 </div>
                 <UiButton variant="ghost" size="icon" aria-label="Tutup sidebar" @click="sidebarOpen = false">

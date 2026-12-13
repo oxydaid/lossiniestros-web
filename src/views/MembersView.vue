@@ -143,7 +143,7 @@ onMounted(fetchMembers);
         <div>
           <p class="text-gold text-[10px] tracking-[.35em] uppercase mb-4 flex items-center gap-2">
             <Users class="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Cartel Roster &amp; Hierarchy</span>
+            <span>Gang Roster &amp; Hierarchy</span>
           </p>
           <h1 class="font-heading text-5xl sm:text-7xl font-black uppercase leading-none">
             ALL <span class="text-gold">MEMBERS.</span>

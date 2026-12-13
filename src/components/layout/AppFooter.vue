@@ -16,7 +16,7 @@ const footer = computed(() => siteStore.content.footer);
             v-if="brand.logoUrl"
             :src="brand.logoUrl"
             :alt="brand.name"
-            width="933"
+            width="500"
             height="500"
             loading="lazy"
             decoding="async"
