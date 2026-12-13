@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useSeoMeta } from '@unhead/vue';
+import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { api } from '@/services/api';
 import { formatDate } from '@/utils/date';
 import { thumbUrl, useOriginal } from '@/utils/thumb';
@@ -24,6 +25,29 @@ const loading = ref(true);
 const errorMessage = ref('');
 const selected = ref<GalleryItem | null>(null);
 let requestSeq = 0;
+
+const selectedIndex = computed(() =>
+  selected.value ? items.value.findIndex((i) => i.id === selected.value!.id) : -1
+);
+const canPrev = computed(() => selectedIndex.value > 0);
+const canNext = computed(() => selectedIndex.value >= 0 && selectedIndex.value < items.value.length - 1);
+
+function showPrev() {
+  if (canPrev.value) selected.value = items.value[selectedIndex.value - 1];
+}
+
+function showNext() {
+  if (canNext.value) selected.value = items.value[selectedIndex.value + 1];
+}
+
+function handleKeydown(e: KeyboardEvent) {
+  if (!selected.value) return;
+  if (e.key === 'ArrowLeft') showPrev();
+  else if (e.key === 'ArrowRight') showNext();
+}
+
+onMounted(() => window.addEventListener('keydown', handleKeydown));
+onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
 
 async function load(nextPage = 1) {
   const seq = ++requestSeq;
@@ -127,14 +151,41 @@ onMounted(() => load());
       :title="selected?.title"
       :description="selected ? [selected.category, formatDate(selected.taken_at)].filter(Boolean).join(' · ') : ''"
       max-width-class="max-w-5xl"
-      @update:open="selected = null"
+      @update:open="(v) => { if (!v) selected = null; }"
     >
-      <img
-        v-if="selected"
-        :src="selected.image_url"
-        :alt="selected.title"
-        class="w-full max-h-[75vh] object-contain"
-      />
+      <div v-if="selected" class="relative group">
+        <img
+          :src="selected.image_url"
+          :alt="selected.title"
+          class="w-full max-h-[75vh] object-contain"
+        />
+
+        <div class="mt-4 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            :disabled="!canPrev"
+            class="inline-flex items-center gap-1.5 border border-white/15 hover:border-gold disabled:opacity-30 disabled:pointer-events-none px-4 py-2 text-[11px] uppercase tracking-[.18em] text-cream hover:text-gold transition cursor-pointer"
+            @click="showPrev"
+          >
+            <ChevronLeft class="w-4 h-4" aria-hidden="true" />
+            <span>Sebelumnya</span>
+          </button>
+
+          <span class="text-[11px] uppercase tracking-widest text-white/45">
+            {{ selectedIndex + 1 }} / {{ items.length }}
+          </span>
+
+          <button
+            type="button"
+            :disabled="!canNext"
+            class="inline-flex items-center gap-1.5 border border-white/15 hover:border-gold disabled:opacity-30 disabled:pointer-events-none px-4 py-2 text-[11px] uppercase tracking-[.18em] text-cream hover:text-gold transition cursor-pointer"
+            @click="showNext"
+          >
+            <span>Berikutnya</span>
+            <ChevronRight class="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
     </UiDialog>
   </main>
 </template>

@@ -17,6 +17,7 @@ function matchApiRoute(pathname: string): RouteMatch | null {
   if (pathname === '/api/divisions') return { file: './api/divisions.ts', params: {} };
   if (pathname === '/api/ranks') return { file: './api/ranks.ts', params: {} };
   if (pathname === '/api/gallery') return { file: './api/gallery.ts', params: {} };
+  if (pathname === '/api/recruitment') return { file: './api/recruitment.ts', params: {} };
   if (pathname === '/api/upload') return { file: './api/upload.ts', params: {} };
 
   const authMatch = pathname.match(/^\/api\/auth\/([^/]+)$/);

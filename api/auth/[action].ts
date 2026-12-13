@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import {
   clearSessionCookie,
+  clientIp,
   getExpectedAdminPassword,
   setSessionCookie,
   signAdminToken,
@@ -29,10 +30,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!password) {
         return res.status(400).json({ error: 'Password wajib diisi.' });
       }
-      // x-real-ip is set by Vercel; elsewhere clients can forge it, so use the socket.
-      const ip = String(
-        (process.env.VERCEL && req.headers['x-real-ip']) || req.socket?.remoteAddress || 'unknown'
-      );
+      const ip = clientIp(req);
       const now = Date.now();
       const record = failures.get(ip);
       const active = record && record.until > now ? record : undefined;

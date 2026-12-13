@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import AppNavbar from '@/components/layout/AppNavbar.vue';
 import AppFooter from '@/components/layout/AppFooter.vue';
 import JoinModal from '@/components/common/JoinModal.vue';
 import ToastContainer from '@/components/common/ToastContainer.vue';
 import { useSiteStore } from '@/stores/siteStore';
+import { applyThemePalette } from '@/utils/theme';
 
 const route = useRoute();
 const siteStore = useSiteStore();
@@ -18,6 +19,12 @@ const isAdminRoute = computed(() => {
   }
   return false;
 });
+
+watch(
+  () => siteStore.content.theme,
+  (theme) => applyThemePalette(theme),
+  { deep: true, immediate: true }
+);
 
 onMounted(() => {
   siteStore.fetchHomeData();

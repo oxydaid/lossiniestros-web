@@ -87,3 +87,8 @@ export async function requireAdmin(req: VercelRequest, res: VercelResponse): Pro
   }
   return true;
 }
+
+// x-real-ip is set by Vercel; elsewhere clients can forge it, so use the socket.
+export function clientIp(req: VercelRequest): string {
+  return String((process.env.VERCEL && req.headers?.['x-real-ip']) || req.socket?.remoteAddress || 'unknown');
+}

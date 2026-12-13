@@ -101,7 +101,72 @@ export interface IdentityStat {
   accent: boolean;
 }
 
+export interface ThemePalette {
+  dark: string;
+  surface: string;
+  surface2: string;
+  accent: string;
+  gold: string;
+  cream: string;
+  muted: string;
+}
+
+export interface TerritoryZone {
+  name: string;
+  tag: string;
+  description: string;
+}
+
+export interface RuleGroup {
+  title: string;
+  tag: string;
+  items: string[];
+}
+
+export type RecruitmentStatus = 'pending' | 'interview' | 'accepted' | 'rejected';
+
+export interface RecruitmentApplication {
+  id: number;
+  ic_name: string;
+  ooc_age: number | null;
+  discord_tag: string;
+  active_hours: string;
+  rp_experience: string;
+  reason: string;
+  status: RecruitmentStatus;
+  admin_notes: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface RecruitmentPayload {
+  ic_name: string;
+  ooc_age: number | null;
+  discord_tag: string;
+  active_hours: string;
+  rp_experience: string;
+  reason: string;
+}
+
+export interface DatabaseBackupData {
+  siteContent: SiteContent;
+  divisions: DivisionItem[];
+  ranks: RankItem[];
+  members: Member[];
+  gallery: GalleryItem[];
+  stories: Story[];
+  applications: RecruitmentApplication[];
+}
+
+export interface DatabaseBackupFile {
+  schemaVersion: number;
+  exportedAt: string;
+  sourceBrand?: string;
+  data: DatabaseBackupData;
+}
+
 export interface SiteContent {
+  theme: ThemePalette;
   brand: {
     shortName: string;
     name: string;
@@ -178,6 +243,7 @@ export interface SiteContent {
     badgeText: string;
     watermark: string;
     bgImageUrl: string;
+    zones: TerritoryZone[];
   };
   recruitment: {
     eyebrow: string;
@@ -197,6 +263,14 @@ export interface SiteContent {
     discordUrl: string;
     whatsappLabel: string;
     whatsappUrl: string;
+    discordWebhookUrl?: string;
+  };
+  rules: {
+    eyebrow: string;
+    titleTop: string;
+    titleAccent: string;
+    subtitle: string;
+    groups: RuleGroup[];
   };
   footer: {
     copyright: string;

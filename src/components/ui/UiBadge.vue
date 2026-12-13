@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 
 const props = withDefaults(
   defineProps<{
-    variant?: 'default' | 'gold' | 'success' | 'warning' | 'muted';
+    variant?: 'default' | 'gold' | 'success' | 'warning' | 'danger' | 'muted';
     class?: string;
   }>(),
   {
@@ -21,6 +21,7 @@ const classes = computed(() =>
       'border-gold/40 bg-gold/15 text-gold': props.variant === 'gold',
       'border-emerald-500/40 bg-emerald-500/10 text-emerald-300': props.variant === 'success',
       'border-amber-500/40 bg-amber-500/10 text-amber-300': props.variant === 'warning',
+      'border-red-500/40 bg-red-500/10 text-red-300': props.variant === 'danger',
       'border-white/15 bg-dark/60 text-white/55': props.variant === 'muted',
     },
     props.class

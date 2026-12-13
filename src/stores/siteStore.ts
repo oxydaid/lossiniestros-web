@@ -45,8 +45,8 @@ export const useSiteStore = defineStore('site', () => {
       try {
         const fresh = force || hasRecentMutation();
         const data = await api.getBootstrap(fresh);
-        // A slow cached response must not replace content the admin already loaded fresh.
-        if (fresh || !contentFresh.value) content.value = data.content;
+        // Bootstrap masks private fields, so it must never replace what the admin loaded: saving would erase them.
+        if (!contentFresh.value) content.value = data.content;
         highCommand.value = data.highCommand;
         loaded.value = true;
       } catch (err) {
@@ -60,8 +60,8 @@ export const useSiteStore = defineStore('site', () => {
     return inFlight;
   }
 
-  async function loadFreshContent(): Promise<void> {
-    if (contentFresh.value) return;
+  async function loadFreshContent(force = false): Promise<void> {
+    if (contentFresh.value && !force) return;
     content.value = await api.getContent(true);
     contentFresh.value = true;
     loaded.value = true;

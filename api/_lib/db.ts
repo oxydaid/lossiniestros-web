@@ -5,10 +5,14 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { DEFAULT_DIVISIONS, DEFAULT_MEMBERS, DEFAULT_RANKS, DEFAULT_SITE_CONTENT } from './defaults.js';
 import type {
+  DatabaseBackupFile,
   DivisionItem,
   GalleryItem,
   GalleryPayload,
   PaginatedGallery,
+  RecruitmentApplication,
+  RecruitmentPayload,
+  RecruitmentStatus,
   Story,
   StoryPayload,
   StorySummary,
@@ -29,6 +33,8 @@ interface LocalDbShape {
   nextGalleryId?: number;
   stories?: Story[];
   nextStoryId?: number;
+  applications?: RecruitmentApplication[];
+  nextApplicationId?: number;
   nextId: number;
   nextDivisionId?: number;
   nextRankId?: number;
@@ -40,6 +46,7 @@ const LOCAL_DB_PATH = process.env.LOCAL_DB_PATH || path.resolve(process.cwd(), '
 
 let schemaReadyPromise: Promise<void> | null = null;
 let pgPool: Pool | null = null;
+let neonClient: ReturnType<typeof neon> | null = null;
 let cachedSql: SqlTag | null = null;
 
 function getSql(): SqlTag | null {
@@ -48,9 +55,9 @@ function getSql(): SqlTag | null {
   if (cachedSql) return cachedSql;
 
   if (process.env.VERCEL || url.includes('neon.tech')) {
-    const neonSql = neon(url);
+    neonClient = neon(url);
     cachedSql = (strings, ...values) =>
-      neonSql(strings, ...values) as unknown as Promise<Record<string, unknown>[]>;
+      neonClient!(strings, ...values) as unknown as Promise<Record<string, unknown>[]>;
     return cachedSql;
   }
 
@@ -70,8 +77,9 @@ export async function closeDatabase(): Promise<void> {
   if (pgPool) {
     await pgPool.end();
     pgPool = null;
-    cachedSql = null;
   }
+  neonClient = null;
+  cachedSql = null;
 }
 
 export function isDatabaseConfigured(): boolean {
@@ -154,6 +162,25 @@ async function createStoriesTable(sql: SqlTag): Promise<void> {
   await sql`ALTER TABLE stories ADD COLUMN IF NOT EXISTS narrative TEXT NOT NULL DEFAULT ''`;
 }
 
+async function createRecruitmentTable(sql: SqlTag): Promise<void> {
+  await sql`
+    CREATE TABLE IF NOT EXISTS recruitment_applications (
+      id SERIAL PRIMARY KEY,
+      ic_name TEXT NOT NULL,
+      ooc_age INTEGER,
+      discord_tag TEXT NOT NULL,
+      active_hours TEXT NOT NULL DEFAULT '',
+      rp_experience TEXT NOT NULL DEFAULT '',
+      reason TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      admin_notes TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `;
+  await sql`CREATE INDEX IF NOT EXISTS idx_recruitment_status ON recruitment_applications (status, id DESC);`;
+}
+
 export async function ensureSchemaAndSeed(): Promise<void> {
   const sql = getSql();
   if (!sql) return;
@@ -169,6 +196,7 @@ export async function ensureSchemaAndSeed(): Promise<void> {
           to_regclass('public.ranks') AS r,
           to_regclass('public.gallery') AS g,
           to_regclass('public.stories') AS st,
+          to_regclass('public.recruitment_applications') AS ra,
           EXISTS (
             SELECT 1 FROM information_schema.columns
             WHERE table_schema = 'public' AND table_name = 'stories' AND column_name = 'narrative'
@@ -179,11 +207,13 @@ export async function ensureSchemaAndSeed(): Promise<void> {
         // Only add newer tables here: re-seeding would restore rows the admin deleted.
         if (!row.g) await createGalleryTable(sql);
         if (!row.sn) await createStoriesTable(sql);
+        if (!row.ra) await createRecruitmentTable(sql);
         return;
       }
 
       await createGalleryTable(sql);
       await createStoriesTable(sql);
+      await createRecruitmentTable(sql);
 
       await sql`
         CREATE TABLE IF NOT EXISTS site_settings (
@@ -287,6 +317,7 @@ export async function ensureSchemaAndSeed(): Promise<void> {
 
 function deepMergeContent(base: SiteContent, incoming: Partial<SiteContent>): SiteContent {
   return {
+    theme: { ...base.theme, ...(incoming.theme ?? {}) },
     brand: { ...base.brand, ...(incoming.brand ?? {}) },
     hero: { ...base.hero, ...(incoming.hero ?? {}) },
     identity: {
@@ -320,7 +351,11 @@ function deepMergeContent(base: SiteContent, incoming: Partial<SiteContent>): Si
       },
     },
     command: { ...base.command, ...(incoming.command ?? {}) },
-    territory: { ...base.territory, ...(incoming.territory ?? {}) },
+    territory: {
+      ...base.territory,
+      ...(incoming.territory ?? {}),
+      zones: Array.isArray(incoming.territory?.zones) ? incoming.territory.zones : base.territory.zones,
+    },
     recruitment: { ...base.recruitment, ...(incoming.recruitment ?? {}) },
     joinModal: {
       ...base.joinModal,
@@ -328,9 +363,34 @@ function deepMergeContent(base: SiteContent, incoming: Partial<SiteContent>): Si
       requirements: Array.isArray(incoming.joinModal?.requirements)
         ? incoming.joinModal.requirements
         : base.joinModal.requirements,
+      discordWebhookUrl:
+        typeof incoming.joinModal?.discordWebhookUrl === 'string'
+          ? incoming.joinModal.discordWebhookUrl
+          : base.joinModal.discordWebhookUrl ?? '',
+    },
+    rules: {
+      ...base.rules,
+      ...(incoming.rules ?? {}),
+      groups: Array.isArray(incoming.rules?.groups)
+        ? incoming.rules.groups.map((g) => ({
+            title: String(g?.title ?? ''),
+            tag: String(g?.tag ?? ''),
+            items: Array.isArray(g?.items) ? g.items.map((item) => String(item ?? '')) : [],
+          }))
+        : base.rules.groups,
     },
     footer: { ...base.footer, ...(incoming.footer ?? {}) },
     seo: { ...base.seo, ...(incoming.seo ?? {}) },
+  };
+}
+
+export function sanitizePublicSiteContent(content: SiteContent): SiteContent {
+  return {
+    ...content,
+    joinModal: {
+      ...content.joinModal,
+      discordWebhookUrl: '',
+    },
   };
 }
 
@@ -1108,4 +1168,475 @@ export async function deleteStory(id: number): Promise<Story | null> {
     DELETE FROM stories WHERE id = ${id} RETURNING id, title, story_date, participants, narrative, panels
   `;
   return rows[0] ? toStory(rows[0]) : null;
+}
+
+function toApplication(r: Record<string, unknown>): RecruitmentApplication {
+  return {
+    id: Number(r.id),
+    ic_name: String(r.ic_name ?? ''),
+    ooc_age: r.ooc_age === null || r.ooc_age === undefined || r.ooc_age === '' ? null : Number(r.ooc_age),
+    discord_tag: String(r.discord_tag ?? ''),
+    active_hours: String(r.active_hours ?? ''),
+    rp_experience: String(r.rp_experience ?? ''),
+    reason: String(r.reason ?? ''),
+    status: (['pending', 'interview', 'accepted', 'rejected'].includes(String(r.status))
+      ? String(r.status)
+      : 'pending') as RecruitmentStatus,
+    admin_notes: String(r.admin_notes ?? ''),
+    created_at: r.created_at ? String(r.created_at) : undefined,
+    updated_at: r.updated_at ? String(r.updated_at) : undefined,
+  };
+}
+
+export async function listApplications(status?: string): Promise<RecruitmentApplication[]> {
+  const filter = (status ?? '').trim().toLowerCase();
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    const list = [...(db.applications ?? [])].sort((a, b) => b.id - a.id);
+    if (filter && filter !== 'all') {
+      return list.filter((a) => a.status === filter);
+    }
+    return list;
+  }
+  await ensureSchemaAndSeed();
+  const rows =
+    filter && filter !== 'all'
+      ? await sql`
+          SELECT id, ic_name, ooc_age, discord_tag, active_hours, rp_experience, reason, status, admin_notes, created_at, updated_at
+          FROM recruitment_applications
+          WHERE status = ${filter}
+          ORDER BY id DESC
+        `
+      : await sql`
+          SELECT id, ic_name, ooc_age, discord_tag, active_hours, rp_experience, reason, status, admin_notes, created_at, updated_at
+          FROM recruitment_applications
+          ORDER BY id DESC
+        `;
+  return rows.map(toApplication);
+}
+
+export async function createApplication(p: RecruitmentPayload): Promise<RecruitmentApplication> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    const now = new Date().toISOString();
+    const item: RecruitmentApplication = {
+      id: db.nextApplicationId ?? 1,
+      ic_name: p.ic_name,
+      ooc_age: p.ooc_age,
+      discord_tag: p.discord_tag,
+      active_hours: p.active_hours,
+      rp_experience: p.rp_experience,
+      reason: p.reason,
+      status: 'pending',
+      admin_notes: '',
+      created_at: now,
+      updated_at: now,
+    };
+    db.nextApplicationId = item.id + 1;
+    db.applications = [...(db.applications ?? []), item];
+    await writeLocalDb(db);
+    return item;
+  }
+  await ensureSchemaAndSeed();
+  const rows = await sql`
+    INSERT INTO recruitment_applications (ic_name, ooc_age, discord_tag, active_hours, rp_experience, reason, status, admin_notes)
+    VALUES (${p.ic_name}, ${p.ooc_age}, ${p.discord_tag}, ${p.active_hours}, ${p.rp_experience}, ${p.reason}, 'pending', '')
+    RETURNING id, ic_name, ooc_age, discord_tag, active_hours, rp_experience, reason, status, admin_notes, created_at, updated_at
+  `;
+  return toApplication(rows[0]);
+}
+
+export async function updateApplication(
+  id: number,
+  patch: { status?: RecruitmentStatus; admin_notes?: string }
+): Promise<RecruitmentApplication | null> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    const list = db.applications ?? [];
+    const idx = list.findIndex((a) => a.id === id);
+    if (idx === -1) return null;
+    const updated: RecruitmentApplication = {
+      ...list[idx],
+      ...(patch.status ? { status: patch.status } : {}),
+      ...(patch.admin_notes !== undefined ? { admin_notes: patch.admin_notes } : {}),
+      updated_at: new Date().toISOString(),
+    };
+    list[idx] = updated;
+    await writeLocalDb(db);
+    return updated;
+  }
+  await ensureSchemaAndSeed();
+  const existing = await sql`
+    SELECT id, status, admin_notes FROM recruitment_applications WHERE id = ${id} LIMIT 1
+  `;
+  if (existing.length === 0) return null;
+  const nextStatus = patch.status ?? String(existing[0].status ?? 'pending');
+  const nextNotes = patch.admin_notes !== undefined ? patch.admin_notes : String(existing[0].admin_notes ?? '');
+  const rows = await sql`
+    UPDATE recruitment_applications
+    SET status = ${nextStatus}, admin_notes = ${nextNotes}, updated_at = NOW()
+    WHERE id = ${id}
+    RETURNING id, ic_name, ooc_age, discord_tag, active_hours, rp_experience, reason, status, admin_notes, created_at, updated_at
+  `;
+  return rows[0] ? toApplication(rows[0]) : null;
+}
+
+export async function deleteApplication(id: number): Promise<boolean> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    const list = db.applications ?? [];
+    const next = list.filter((a) => a.id !== id);
+    if (next.length === list.length) return false;
+    db.applications = next;
+    await writeLocalDb(db);
+    return true;
+  }
+  await ensureSchemaAndSeed();
+  const rows = await sql`DELETE FROM recruitment_applications WHERE id = ${id} RETURNING id`;
+  return rows.length > 0;
+}
+
+export async function exportDatabaseBackup(): Promise<DatabaseBackupFile> {
+  const sql = getSql();
+  if (!sql) {
+    const db = await readLocalDb();
+    const siteContent = deepMergeContent(DEFAULT_SITE_CONTENT, db.siteContent);
+    return {
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      sourceBrand: siteContent.brand.name,
+      data: {
+        siteContent,
+        divisions: [...(db.divisions ?? [])].sort((a, b) => a.id - b.id),
+        ranks: [...(db.ranks ?? [])].sort((a, b) => a.id - b.id),
+        members: [...(db.members ?? [])].sort((a, b) => a.id - b.id),
+        gallery: [...(db.gallery ?? [])].sort((a, b) => a.id - b.id),
+        stories: [...(db.stories ?? [])].sort((a, b) => a.id - b.id),
+        applications: [...(db.applications ?? [])].sort((a, b) => a.id - b.id),
+      },
+    };
+  }
+
+  await ensureSchemaAndSeed();
+  const [siteContent, divRows, rankRows, memberRows, galleryRows, storyRows, appRows] = await Promise.all([
+    getSiteContent(),
+    sql`SELECT id, name, description, display_order FROM divisions ORDER BY id ASC`,
+    sql`SELECT id, name, hierarchy_level, description FROM ranks ORDER BY id ASC`,
+    sql`SELECT id, ic_name, avatar_url, division, rank, bio, is_high_command, display_order, status, created_at, updated_at FROM members ORDER BY id ASC`,
+    sql`SELECT id, title, image_url, category, taken_at FROM gallery ORDER BY id ASC`,
+    sql`SELECT id, title, story_date, participants, narrative, panels FROM stories ORDER BY id ASC`,
+    sql`SELECT id, ic_name, ooc_age, discord_tag, active_hours, rp_experience, reason, status, admin_notes, created_at, updated_at FROM recruitment_applications ORDER BY id ASC`,
+  ]);
+
+  return {
+    schemaVersion: 1,
+    exportedAt: new Date().toISOString(),
+    sourceBrand: siteContent.brand.name,
+    data: {
+      siteContent,
+      divisions: divRows.map((r) => ({
+        id: Number(r.id),
+        name: String(r.name ?? ''),
+        description: String(r.description ?? ''),
+        display_order: Number(r.display_order ?? 100),
+      })),
+      ranks: rankRows.map((r) => ({
+        id: Number(r.id),
+        name: String(r.name ?? ''),
+        hierarchy_level: Number(r.hierarchy_level ?? 100),
+        description: String(r.description ?? ''),
+      })),
+      members: memberRows.map(normalizeMemberRow),
+      gallery: galleryRows.map(toGalleryItem),
+      stories: storyRows.map(toStory),
+      applications: appRows.map(toApplication),
+    },
+  };
+}
+
+function normalizePositiveInt(value: unknown, fallback: number): number {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+}
+
+export async function restoreDatabaseBackup(
+  rawInput: unknown,
+  mode: 'full' | 'content-only' = 'full'
+): Promise<{
+  mode: 'full' | 'content-only';
+  counts: {
+    divisions: number;
+    ranks: number;
+    members: number;
+    gallery: number;
+    stories: number;
+    applications: number;
+  };
+}> {
+  if (!rawInput || typeof rawInput !== 'object') {
+    throw new Error('File backup JSON tidak valid.');
+  }
+  const input = rawInput as Partial<DatabaseBackupFile>;
+  if (input.schemaVersion !== 1 || !input.data || typeof input.data !== 'object') {
+    throw new Error('Format atau versi schema backup tidak didukung (wajib schemaVersion: 1).');
+  }
+
+  const rawData = input.data as unknown as Record<string, unknown>;
+  if (!rawData.siteContent || typeof rawData.siteContent !== 'object') {
+    throw new Error('Data siteContent tidak ditemukan di dalam file backup.');
+  }
+  const siteContent = deepMergeContent(DEFAULT_SITE_CONTENT, rawData.siteContent as Partial<SiteContent>);
+
+  if (mode === 'content-only') {
+    await updateSiteContent(siteContent);
+    return {
+      mode,
+      counts: { divisions: 0, ranks: 0, members: 0, gallery: 0, stories: 0, applications: 0 },
+    };
+  }
+
+  // Full restore empties every table first, so a file missing one would silently delete it.
+  const table = (key: string): unknown[] => {
+    const rows = rawData[key];
+    if (!Array.isArray(rows)) {
+      throw new Error(`Backup tidak lengkap: data "${key}" tidak ada. Full restore dibatalkan.`);
+    }
+    return rows;
+  };
+  const rawDivisions = table('divisions');
+  const rawRanks = table('ranks');
+  const rawMembers = table('members');
+  const rawGallery = table('gallery');
+  const rawStories = table('stories');
+  const rawApps = table('applications');
+
+  const divisions: DivisionItem[] = rawDivisions.map((d, i) => {
+    const r = (d ?? {}) as Record<string, unknown>;
+    return {
+      id: normalizePositiveInt(r.id, i + 1),
+      name: String(r.name ?? '').trim() || `Division ${i + 1}`,
+      description: String(r.description ?? ''),
+      display_order: Number(r.display_order ?? 100),
+    };
+  });
+
+  const ranks: RankItem[] = rawRanks.map((rk, i) => {
+    const r = (rk ?? {}) as Record<string, unknown>;
+    return {
+      id: normalizePositiveInt(r.id, i + 1),
+      name: String(r.name ?? '').trim() || `Rank ${i + 1}`,
+      hierarchy_level: Number(r.hierarchy_level ?? 100),
+      description: String(r.description ?? ''),
+    };
+  });
+
+  const members: Member[] = rawMembers.map((m, i) => {
+    const r = (m ?? {}) as Record<string, unknown>;
+    return {
+      id: normalizePositiveInt(r.id, i + 1),
+      ic_name: String(r.ic_name ?? '').trim() || `Member ${i + 1}`,
+      avatar_url: String(r.avatar_url ?? ''),
+      division: String(r.division ?? ''),
+      rank: String(r.rank ?? ''),
+      bio: String(r.bio ?? ''),
+      is_high_command: Boolean(r.is_high_command),
+      display_order: Number(r.display_order ?? 100),
+      status: (['Active', 'Inactive', 'Retired'].includes(String(r.status))
+        ? String(r.status)
+        : 'Active') as MemberStatus,
+    };
+  });
+
+  const gallery: GalleryItem[] = rawGallery.map((g, i) => {
+    const r = (g ?? {}) as Record<string, unknown>;
+    return {
+      id: normalizePositiveInt(r.id, i + 1),
+      title: String(r.title ?? '').trim() || `Photo ${i + 1}`,
+      image_url: String(r.image_url ?? ''),
+      category: String(r.category ?? ''),
+      taken_at: String(r.taken_at ?? ''),
+    };
+  });
+
+  const stories: Story[] = rawStories.map((s, i) => {
+    const r = (s ?? {}) as Record<string, unknown>;
+    return {
+      id: normalizePositiveInt(r.id, i + 1),
+      title: String(r.title ?? '').trim() || `Story ${i + 1}`,
+      story_date: String(r.story_date ?? ''),
+      participants: String(r.participants ?? ''),
+      narrative: String(r.narrative ?? ''),
+      panels: Array.isArray(r.panels)
+        ? r.panels.map((p) => {
+            const pr = (p ?? {}) as Record<string, unknown>;
+            return { image_url: String(pr.image_url ?? ''), text: String(pr.text ?? '') };
+          })
+        : [],
+    };
+  });
+
+  const applications: RecruitmentApplication[] = rawApps.map((a, i) => {
+    const r = (a ?? {}) as Record<string, unknown>;
+    return {
+      id: normalizePositiveInt(r.id, i + 1),
+      ic_name: String(r.ic_name ?? '').trim() || `Applicant ${i + 1}`,
+      ooc_age: r.ooc_age === null || r.ooc_age === undefined || r.ooc_age === '' ? null : Number(r.ooc_age),
+      discord_tag: String(r.discord_tag ?? ''),
+      active_hours: String(r.active_hours ?? ''),
+      rp_experience: String(r.rp_experience ?? ''),
+      reason: String(r.reason ?? ''),
+      status: (['pending', 'interview', 'accepted', 'rejected'].includes(String(r.status))
+        ? String(r.status)
+        : 'pending') as RecruitmentStatus,
+      admin_notes: String(r.admin_notes ?? ''),
+    };
+  });
+
+  const counts = {
+    divisions: divisions.length,
+    ranks: ranks.length,
+    members: members.length,
+    gallery: gallery.length,
+    stories: stories.length,
+    applications: applications.length,
+  };
+
+  const sql = getSql();
+  if (!sql) {
+    const maxId = <T extends { id: number }>(arr: T[]) => arr.reduce((m, x) => Math.max(m, x.id), 0) + 1;
+    await writeLocalDb({
+      siteContent,
+      divisions,
+      ranks,
+      members,
+      gallery,
+      stories,
+      applications,
+      nextDivisionId: maxId(divisions),
+      nextRankId: maxId(ranks),
+      nextId: maxId(members),
+      nextGalleryId: maxId(gallery),
+      nextStoryId: maxId(stories),
+      nextApplicationId: maxId(applications),
+    });
+    return { mode, counts };
+  }
+
+  await ensureSchemaAndSeed();
+
+  if (neonClient) {
+    await neonClient.transaction((tx) => {
+      const ops = [
+        tx`INSERT INTO site_settings (key, data, updated_at) VALUES ('main', ${JSON.stringify(siteContent)}::jsonb, NOW()) ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+        tx`TRUNCATE TABLE divisions, ranks, members, gallery, stories, recruitment_applications RESTART IDENTITY`,
+      ];
+      for (const d of divisions) {
+        ops.push(
+          tx`INSERT INTO divisions (id, name, description, display_order) VALUES (${d.id}, ${d.name}, ${d.description}, ${d.display_order})`
+        );
+      }
+      for (const rk of ranks) {
+        ops.push(
+          tx`INSERT INTO ranks (id, name, hierarchy_level, description) VALUES (${rk.id}, ${rk.name}, ${rk.hierarchy_level}, ${rk.description})`
+        );
+      }
+      for (const m of members) {
+        ops.push(
+          tx`INSERT INTO members (id, ic_name, avatar_url, division, rank, bio, is_high_command, display_order, status) VALUES (${m.id}, ${m.ic_name}, ${m.avatar_url}, ${m.division}, ${m.rank}, ${m.bio}, ${m.is_high_command}, ${m.display_order}, ${m.status})`
+        );
+      }
+      for (const g of gallery) {
+        ops.push(
+          tx`INSERT INTO gallery (id, title, image_url, category, taken_at) VALUES (${g.id}, ${g.title}, ${g.image_url}, ${g.category}, ${g.taken_at})`
+        );
+      }
+      for (const s of stories) {
+        ops.push(
+          tx`INSERT INTO stories (id, title, story_date, participants, narrative, panels) VALUES (${s.id}, ${s.title}, ${s.story_date}, ${s.participants}, ${s.narrative}, ${JSON.stringify(s.panels)}::jsonb)`
+        );
+      }
+      for (const a of applications) {
+        ops.push(
+          tx`INSERT INTO recruitment_applications (id, ic_name, ooc_age, discord_tag, active_hours, rp_experience, reason, status, admin_notes) VALUES (${a.id}, ${a.ic_name}, ${a.ooc_age}, ${a.discord_tag}, ${a.active_hours}, ${a.rp_experience}, ${a.reason}, ${a.status}, ${a.admin_notes})`
+        );
+      }
+      ops.push(
+        tx`SELECT setval(pg_get_serial_sequence('divisions', 'id'), COALESCE((SELECT MAX(id) FROM divisions), 0) + 1, false)`,
+        tx`SELECT setval(pg_get_serial_sequence('ranks', 'id'), COALESCE((SELECT MAX(id) FROM ranks), 0) + 1, false)`,
+        tx`SELECT setval(pg_get_serial_sequence('members', 'id'), COALESCE((SELECT MAX(id) FROM members), 0) + 1, false)`,
+        tx`SELECT setval(pg_get_serial_sequence('gallery', 'id'), COALESCE((SELECT MAX(id) FROM gallery), 0) + 1, false)`,
+        tx`SELECT setval(pg_get_serial_sequence('stories', 'id'), COALESCE((SELECT MAX(id) FROM stories), 0) + 1, false)`,
+        tx`SELECT setval(pg_get_serial_sequence('recruitment_applications', 'id'), COALESCE((SELECT MAX(id) FROM recruitment_applications), 0) + 1, false)`
+      );
+      return ops;
+    });
+    return { mode, counts };
+  }
+
+  if (pgPool) {
+    const client = await pgPool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `INSERT INTO site_settings (key, data, updated_at) VALUES ('main', $1::jsonb, NOW()) ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+        [JSON.stringify(siteContent)]
+      );
+      await client.query(
+        'TRUNCATE TABLE divisions, ranks, members, gallery, stories, recruitment_applications RESTART IDENTITY'
+      );
+      for (const d of divisions) {
+        await client.query(
+          'INSERT INTO divisions (id, name, description, display_order) VALUES ($1, $2, $3, $4)',
+          [d.id, d.name, d.description, d.display_order]
+        );
+      }
+      for (const rk of ranks) {
+        await client.query(
+          'INSERT INTO ranks (id, name, hierarchy_level, description) VALUES ($1, $2, $3, $4)',
+          [rk.id, rk.name, rk.hierarchy_level, rk.description]
+        );
+      }
+      for (const m of members) {
+        await client.query(
+          'INSERT INTO members (id, ic_name, avatar_url, division, rank, bio, is_high_command, display_order, status) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+          [m.id, m.ic_name, m.avatar_url, m.division, m.rank, m.bio, m.is_high_command, m.display_order, m.status]
+        );
+      }
+      for (const g of gallery) {
+        await client.query(
+          'INSERT INTO gallery (id, title, image_url, category, taken_at) VALUES ($1, $2, $3, $4, $5)',
+          [g.id, g.title, g.image_url, g.category, g.taken_at]
+        );
+      }
+      for (const s of stories) {
+        await client.query(
+          'INSERT INTO stories (id, title, story_date, participants, narrative, panels) VALUES ($1, $2, $3, $4, $5, $6::jsonb)',
+          [s.id, s.title, s.story_date, s.participants, s.narrative, JSON.stringify(s.panels)]
+        );
+      }
+      for (const a of applications) {
+        await client.query(
+          'INSERT INTO recruitment_applications (id, ic_name, ooc_age, discord_tag, active_hours, rp_experience, reason, status, admin_notes) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+          [a.id, a.ic_name, a.ooc_age, a.discord_tag, a.active_hours, a.rp_experience, a.reason, a.status, a.admin_notes]
+        );
+      }
+      for (const tbl of ['divisions', 'ranks', 'members', 'gallery', 'stories', 'recruitment_applications']) {
+        await client.query(
+          `SELECT setval(pg_get_serial_sequence('${tbl}', 'id'), COALESCE((SELECT MAX(id) FROM ${tbl}), 0) + 1, false)`
+        );
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  return { mode, counts };
 }

@@ -1,6 +1,15 @@
 import type { DivisionItem, Member, RankItem, SiteContent } from '../../src/types/content.js';
 
 export const DEFAULT_SITE_CONTENT: SiteContent = {
+  theme: {
+    dark: '#171614',
+    surface: '#211E19',
+    surface2: '#29241E',
+    accent: '#A96530',
+    gold: '#C99A54',
+    cream: '#E8DFD0',
+    muted: '#92877A',
+  },
   brand: {
     shortName: 'LST',
     name: 'LOS SINIESTROS',
@@ -99,6 +108,26 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     watermark: 'LST',
     bgImageUrl:
       'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?q=85&w=1600&auto=format&fit=crop',
+    zones: [
+      {
+        name: 'Suburban Compound',
+        tag: 'HQ & Safe House',
+        description:
+          'Mansion terisolasi di perbukitan pinggiran kota yang menjadi pusat komando High Command serta tempat pertemuan tertutup keluarga.',
+      },
+      {
+        name: 'Sonora Freight Yard',
+        tag: 'Logistics Front',
+        description:
+          'Gudang dan jalur transit ekspor-impor yang menjadi kedok legal pergerakan armada serta distribusi komoditas sindikat.',
+      },
+      {
+        name: 'Southern Harbor Route',
+        tag: 'Supply Corridor',
+        description:
+          'Koridor pelabuhan selatan tempat bongkar muat pasokan strategis dan titik pantau aktivitas rival di Vice Side.',
+      },
+    ],
   },
   recruitment: {
     eyebrow: '05 / Become One Of Us',
@@ -132,6 +161,36 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     discordUrl: 'https://dsc.gg/lossiniestros',
     whatsappLabel: 'Contact via WhatsApp',
     whatsappUrl: 'https://wa.me/6281234567890',
+    discordWebhookUrl: '',
+  },
+  rules: {
+    eyebrow: 'Code of Conduct',
+    titleTop: 'CARTEL',
+    titleAccent: 'RULES.',
+    subtitle:
+      'Standar perilaku In-Character (IC) dan Out-of-Character (OOC) yang wajib dipahami seluruh anggota maupun calon rekrutan.',
+    groups: [
+      {
+        title: 'In-Character (IC) Protocol',
+        tag: 'IC Rules',
+        items: [
+          'Utamakan diplomasi dingin dan strategi sebelum mengambil tindakan kekerasan terbuka.',
+          'Patuhi hierarki komando; setiap operasi berskala besar wajib seizin High Command.',
+          'Dilarang membocorkan lokasi markas, jalur logistik, atau identitas petinggi kepada pihak luar.',
+          'Jaga etika dan kewibawaan keluarga saat berinteraksi dengan faksi lain maupun warga sipil.',
+        ],
+      },
+      {
+        title: 'Out-of-Character (OOC) Discipline',
+        tag: 'OOC Rules',
+        items: [
+          'Patuhi seluruh aturan server Vice Side Roleplay tanpa toleransi terhadap Mixing, Metagaming, atau Powergaming.',
+          'Dilarang keras baper IC ke OOC (atau sebaliknya); pisahkan drama karakter dari hubungan komunitas.',
+          'Aktif berkomunikasi di Discord/WhatsApp dan beri kabar apabila berhalangan hadir dalam waktu lama.',
+          'Saling menghormati sesama anggota, hindari drama internal, dan jaga solidaritas tim.',
+        ],
+      },
+    ],
   },
   footer: {
     copyright: '© 2026 Los Siniestros',

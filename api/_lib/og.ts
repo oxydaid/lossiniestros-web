@@ -83,6 +83,12 @@ export function buildSeoHead(
     ogTitle = title;
     ogDescription = description;
     canonicalUrl = `${baseUrl}/ssrp`;
+  } else if (pathname === '/rules') {
+    title = `Rules & Code of Conduct — ${brand.name}`;
+    description = content.rules?.subtitle || `Aturan internal IC & OOC resmi ${brand.name}.`;
+    ogTitle = title;
+    ogDescription = description;
+    canonicalUrl = `${baseUrl}/rules`;
   } else if (pathname !== '/') {
     canonicalUrl = `${baseUrl}${pathname}`;
   }
@@ -136,6 +142,25 @@ export function buildSeoHead(
   };
 }
 
+const HEX_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
+function buildDynamicThemeStyle(content: SiteContent): { dark: string; styleTag: string } {
+  const t = content.theme;
+  if (!t) return { dark: '#171614', styleTag: '' };
+  const safe = (v: unknown, fb: string) => (typeof v === 'string' && HEX_RE.test(v.trim()) ? v.trim() : fb);
+  const dark = safe(t.dark, '#171614');
+  const vars = [
+    `--color-dark:${dark}`,
+    `--color-surface:${safe(t.surface, '#211E19')}`,
+    `--color-surface2:${safe(t.surface2, '#29241E')}`,
+    `--color-accent:${safe(t.accent, '#A96530')}`,
+    `--color-gold:${safe(t.gold, '#C99A54')}`,
+    `--color-cream:${safe(t.cream, '#E8DFD0')}`,
+    `--color-muted:${safe(t.muted, '#92877A')}`,
+  ].join(';');
+  return { dark, styleTag: `<style id="lst-dynamic-theme">:root{${vars}}</style>` };
+}
+
 export function injectSeoIntoHtml(
   templateHtml: string,
   content: SiteContent,
@@ -144,17 +169,24 @@ export function injectSeoIntoHtml(
   page?: PageMeta
 ): string {
   const { title, headHtml } = buildSeoHead(content, reqPath, requestOrigin, page);
+  const { dark, styleTag } = buildDynamicThemeStyle(content);
 
   let html = templateHtml.replace(
     /<title>[\s\S]*?<\/title>/i,
     `<title>${escapeHtml(title)}</title>`
   );
 
+  html = html.replace(
+    /<meta name="theme-color" content="[^"]*"\s*\/?>/i,
+    `<meta name="theme-color" content="${escapeHtml(dark)}" />`
+  );
+
+  const combinedHead = styleTag ? `${headHtml}\n  ${styleTag}` : headHtml;
   const markerRegex = /<!-- OG_META_START -->[\s\S]*?<!-- OG_META_END -->/;
   if (markerRegex.test(html)) {
-    html = html.replace(markerRegex, () => headHtml);
+    html = html.replace(markerRegex, () => combinedHead);
   } else {
-    html = html.replace('</head>', `  ${headHtml}\n</head>`);
+    html = html.replace('</head>', `  ${combinedHead}\n</head>`);
   }
 
   return html;

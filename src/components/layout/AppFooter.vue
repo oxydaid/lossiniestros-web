@@ -49,7 +49,7 @@ const footer = computed(() => siteStore.content.footer);
           {{ footer.motto }}
         </p>
 
-        <div class="flex items-center gap-6">
+        <div class="flex flex-wrap justify-center sm:justify-end items-center gap-x-6 gap-y-2">
           <RouterLink
             to="/structure"
             class="text-[9px] text-white/40 hover:text-gold tracking-widest uppercase transition"
@@ -61,6 +61,12 @@ const footer = computed(() => siteStore.content.footer);
             class="text-[9px] text-white/40 hover:text-gold tracking-widest uppercase transition"
           >
             Members Roster
+          </RouterLink>
+          <RouterLink
+            to="/rules"
+            class="text-[9px] text-white/40 hover:text-gold tracking-widest uppercase transition"
+          >
+            Rules
           </RouterLink>
           <RouterLink
             to="/gallery"

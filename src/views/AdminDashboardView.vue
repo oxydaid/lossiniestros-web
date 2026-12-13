@@ -3,7 +3,20 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useSeoMeta } from '@unhead/vue';
 import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessui/vue';
-import { ExternalLink, FileEdit, BookImage, Globe, Images, Layers, LogOut, Menu, Users, X } from 'lucide-vue-next';
+import {
+  BookImage,
+  DatabaseBackup,
+  ExternalLink,
+  FileEdit,
+  Globe,
+  Images,
+  Layers,
+  LogOut,
+  Menu,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/authStore';
 import { useSiteStore } from '@/stores/siteStore';
 import { useToastStore } from '@/stores/toastStore';
@@ -29,7 +42,9 @@ const navItems = [
   { to: '/admin/organization', label: 'Divisi & Jabatan', icon: Layers },
   { to: '/admin/gallery', label: 'Galeri Foto', icon: Images },
   { to: '/admin/ssrp', label: 'Cerita SSRP', icon: BookImage },
+  { to: '/admin/recruitment', label: 'Rekrutmen', icon: UserPlus },
   { to: '/admin/seo', label: 'SEO & Open Graph', icon: Globe },
+  { to: '/admin/backup', label: 'Backup & Migrasi', icon: DatabaseBackup },
 ] as const;
 
 const currentTitle = computed(() => {

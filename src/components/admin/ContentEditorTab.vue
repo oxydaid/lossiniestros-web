@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch, onMounted } from 'vue';
-import { Plus, RotateCcw, Save, Trash2 } from 'lucide-vue-next';
+import { computed, onBeforeUnmount, ref, watch, onMounted } from 'vue';
+import { Palette, Plus, RotateCcw, Save, Trash2 } from 'lucide-vue-next';
 import { DEFAULT_SITE_CONTENT } from '@/data/defaultContent';
 import { useSiteStore } from '@/stores/siteStore';
 import { useToastStore } from '@/stores/toastStore';
+import { DEFAULT_THEME_PALETTE, THEME_PRESETS, applyThemePalette } from '@/utils/theme';
 import ImageInput from '@/components/admin/ImageInput.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
@@ -12,7 +13,7 @@ import UiLabel from '@/components/ui/UiLabel.vue';
 import UiSelect from '@/components/ui/UiSelect.vue';
 import UiSwitch from '@/components/ui/UiSwitch.vue';
 import UiTextarea from '@/components/ui/UiTextarea.vue';
-import type { SiteContent } from '@/types/content';
+import type { SiteContent, ThemePalette } from '@/types/content';
 
 function clonePlain<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -23,7 +24,9 @@ const toast = useToastStore();
 
 const form = ref<SiteContent>(clonePlain(siteStore.content));
 const saving = ref(false);
-const activeSection = ref<'hero' | 'identity' | 'story' | 'command' | 'territory' | 'join' | 'links' | 'footer'>('hero');
+const activeSection = ref<
+  'hero' | 'theme' | 'identity' | 'story' | 'command' | 'territory' | 'join' | 'rules' | 'links' | 'footer'
+>('hero');
 
 watch(
   () => siteStore.content,
@@ -33,16 +36,84 @@ watch(
   { deep: true }
 );
 
+watch(
+  () => form.value.theme,
+  (val) => {
+    if (val) applyThemePalette(val);
+  },
+  { deep: true }
+);
+
+onBeforeUnmount(() => {
+  applyThemePalette(siteStore.content.theme);
+});
+
 const sections = [
   { id: 'hero', label: 'Navbar & Hero' },
+  { id: 'theme', label: 'Tema & Warna' },
   { id: 'identity', label: 'Identity' },
   { id: 'story', label: 'Story & Gambar' },
   { id: 'command', label: 'High Command' },
   { id: 'territory', label: 'Territory' },
   { id: 'join', label: 'Recruitment & Modal' },
+  { id: 'rules', label: 'Rules' },
   { id: 'links', label: 'Link Discord & WA' },
   { id: 'footer', label: 'Footer' },
 ] as const;
+
+const themeFields: { key: keyof ThemePalette; label: string; hint: string }[] = [
+  { key: 'gold', label: 'Primary / Accent Emas', hint: 'Tombol utama, highlight teks, border aksen.' },
+  { key: 'accent', label: 'Secondary Accent', hint: 'Hover state & warna pendukung.' },
+  { key: 'dark', label: 'Background Utama', hint: 'Latar belakang halaman utama & admin.' },
+  { key: 'surface', label: 'Background Card / Panel', hint: 'Kartu, sidebar, dan modal.' },
+  { key: 'surface2', label: 'Surface Sekunder', hint: 'Item list & box bersarang.' },
+  { key: 'cream', label: 'Teks Utama', hint: 'Warna teks heading dan isi paragraf.' },
+  { key: 'muted', label: 'Teks Redup / Muted', hint: 'Caption, label kecil, metadata.' },
+];
+
+function applyPreset(palette: ThemePalette) {
+  form.value.theme = clonePlain(palette);
+}
+
+function resetThemeOnly() {
+  form.value.theme = clonePlain(DEFAULT_THEME_PALETTE);
+}
+
+function addZone() {
+  if (!Array.isArray(form.value.territory.zones)) form.value.territory.zones = [];
+  form.value.territory.zones.push({
+    name: 'Lokasi Baru',
+    tag: 'Area Operasi',
+    description: 'Keterangan singkat mengenai lokasi dan perannya bagi organisasi.',
+  });
+}
+
+function removeZone(index: number) {
+  form.value.territory.zones.splice(index, 1);
+}
+
+function addRuleGroup() {
+  if (!form.value.rules) {
+    form.value.rules = clonePlain(DEFAULT_SITE_CONTENT.rules);
+  }
+  form.value.rules.groups.push({
+    title: 'Kategori Aturan Baru',
+    tag: 'Protocol',
+    items: ['Aturan baru...'],
+  });
+}
+
+function removeRuleGroup(index: number) {
+  form.value.rules.groups.splice(index, 1);
+}
+
+function addRuleItem(groupIdx: number) {
+  form.value.rules.groups[groupIdx].items.push('Poin aturan baru...');
+}
+
+function removeRuleItem(groupIdx: number, itemIdx: number) {
+  form.value.rules.groups[groupIdx].items.splice(itemIdx, 1);
+}
 
 const sectionOptions = computed(() =>
   sections.map((s) => ({ value: s.id, label: s.label }))
@@ -426,7 +497,213 @@ async function handleSave() {
         </div>
       </div>
 
-      <ImageInput id="territory-bg-img" v-model="form.territory.bgImageUrl" label="Gambar Background Territory" />
+      <ImageInput id="territory-bg-img" v-model="form.territory.bgImageUrl" label="Gambar Background / Peta Territory" />
+
+      <!-- Territory Zones / Keterangan Lokasi -->
+      <div class="border-t border-white/10 pt-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p class="text-xs font-bold uppercase tracking-widest text-gold">Detail Tekstual Zona Wilayah</p>
+            <p class="text-[11px] text-white/50 mt-0.5">
+              Ditampilkan sebagai keterangan titik wilayah di samping/bawah peta Territory.
+            </p>
+          </div>
+          <UiButton variant="outline" size="sm" @click="addZone">
+            <Plus class="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Tambah Lokasi</span>
+          </UiButton>
+        </div>
+
+        <div v-if="form.territory.zones?.length" class="space-y-3">
+          <div
+            v-for="(zone, idx) in form.territory.zones"
+            :key="idx"
+            class="border border-white/10 bg-dark/40 p-4 rounded-md space-y-3"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div class="grid sm:grid-cols-2 gap-3 flex-1">
+                <div>
+                  <UiLabel>Nama Lokasi</UiLabel>
+                  <UiInput v-model="zone.name" type="text" placeholder="Suburban Compound" />
+                </div>
+                <div>
+                  <UiLabel>Kategori / Tag</UiLabel>
+                  <UiInput v-model="zone.tag" type="text" placeholder="HQ & Safe House" />
+                </div>
+              </div>
+              <UiButton
+                variant="outline"
+                size="icon"
+                class="mt-6 text-red-400 hover:border-red-500 hover:text-red-300 shrink-0"
+                aria-label="Hapus lokasi"
+                @click="removeZone(idx)"
+              >
+                <Trash2 class="w-3.5 h-3.5" />
+              </UiButton>
+            </div>
+            <div>
+              <UiLabel>Keterangan Lokasi</UiLabel>
+              <UiTextarea v-model="zone.description" rows="2" />
+            </div>
+          </div>
+        </div>
+        <p v-else class="text-xs text-white/45">Belum ada detail lokasi wilayah.</p>
+      </div>
+    </UiCard>
+
+    <!-- 1B. TEMA & WARNA DINAMIS -->
+    <UiCard v-show="activeSection === 'theme'" class="p-6 space-y-6">
+      <div class="border-b border-white/10 pb-3 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 class="font-heading text-2xl uppercase text-gold flex items-center gap-2">
+            <Palette class="w-5 h-5" aria-hidden="true" />
+            <span>Tema &amp; Warna Dinamis</span>
+          </h2>
+          <p class="text-xs text-white/50 mt-1">
+            Ubah palet warna seluruh web secara instan (live preview aktif saat Anda memilih warna; klik Simpan Perubahan untuk mempublikasikan).
+          </p>
+        </div>
+        <UiButton variant="outline" size="sm" @click="resetThemeOnly">
+          <RotateCcw class="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Reset Warna Default</span>
+        </UiButton>
+      </div>
+
+      <!-- Presets -->
+      <div>
+        <p class="text-[10px] tracking-[.25em] uppercase text-white/60 mb-3">Preset Siap Pakai</p>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <button
+            v-for="preset in THEME_PRESETS"
+            :key="preset.id"
+            type="button"
+            class="text-left border border-white/10 hover:border-gold/60 bg-dark/50 p-3.5 rounded-md transition cursor-pointer"
+            @click="applyPreset(preset.palette)"
+          >
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="font-heading text-base uppercase tracking-wider text-cream">{{ preset.name }}</span>
+              <span class="flex items-center gap-1">
+                <span class="w-3.5 h-3.5 rounded-full border border-white/20" :style="{ backgroundColor: preset.palette.dark }" />
+                <span class="w-3.5 h-3.5 rounded-full border border-white/20" :style="{ backgroundColor: preset.palette.gold }" />
+                <span class="w-3.5 h-3.5 rounded-full border border-white/20" :style="{ backgroundColor: preset.palette.accent }" />
+              </span>
+            </div>
+            <p class="text-[11px] text-white/55 leading-relaxed">{{ preset.description }}</p>
+          </button>
+        </div>
+      </div>
+
+      <!-- Custom Pickers -->
+      <div class="border-t border-white/10 pt-5">
+        <p class="text-[10px] tracking-[.25em] uppercase text-white/60 mb-3">Kustomisasi Warna Manual</p>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div
+            v-for="field in themeFields"
+            :key="field.key"
+            class="border border-white/10 bg-dark/40 p-3.5 rounded-md space-y-2"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <UiLabel :for="`theme-color-${field.key}`" class="mb-0">{{ field.label }}</UiLabel>
+              <input
+                :id="`theme-color-${field.key}`"
+                v-model="form.theme[field.key]"
+                type="color"
+                class="h-7 w-10 cursor-pointer rounded border border-white/20 bg-transparent p-0.5"
+              />
+            </div>
+            <UiInput v-model="form.theme[field.key]" type="text" class="h-8 font-mono text-xs uppercase" />
+            <p class="text-[11px] text-white/45">{{ field.hint }}</p>
+          </div>
+        </div>
+      </div>
+    </UiCard>
+
+    <!-- RULES SECTION -->
+    <UiCard v-show="activeSection === 'rules'" class="p-6 space-y-6">
+      <div class="border-b border-white/10 pb-3 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 class="font-heading text-2xl uppercase text-gold">Halaman Rules &amp; Code of Conduct</h2>
+          <p class="text-xs text-white/50 mt-1">
+            Mengatur konten halaman publik <code class="text-gold">/rules</code> untuk aturan IC maupun OOC.
+          </p>
+        </div>
+        <UiButton variant="outline" size="sm" @click="addRuleGroup">
+          <Plus class="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Tambah Kategori Rules</span>
+        </UiButton>
+      </div>
+
+      <div class="grid sm:grid-cols-3 gap-4">
+        <div>
+          <UiLabel>Eyebrow</UiLabel>
+          <UiInput v-model="form.rules.eyebrow" type="text" />
+        </div>
+        <div>
+          <UiLabel>Judul Atas</UiLabel>
+          <UiInput v-model="form.rules.titleTop" type="text" />
+        </div>
+        <div>
+          <UiLabel>Judul Aksen</UiLabel>
+          <UiInput v-model="form.rules.titleAccent" type="text" />
+        </div>
+      </div>
+
+      <div>
+        <UiLabel>Subtitle</UiLabel>
+        <UiTextarea v-model="form.rules.subtitle" rows="2" />
+      </div>
+
+      <div class="space-y-4">
+        <div
+          v-for="(group, gIdx) in form.rules.groups"
+          :key="gIdx"
+          class="border border-white/10 bg-dark/40 p-4 rounded-md space-y-4"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="grid sm:grid-cols-2 gap-3 flex-1">
+              <div>
+                <UiLabel>Judul Kategori</UiLabel>
+                <UiInput v-model="group.title" type="text" />
+              </div>
+              <div>
+                <UiLabel>Tag Badge</UiLabel>
+                <UiInput v-model="group.tag" type="text" />
+              </div>
+            </div>
+            <UiButton
+              variant="outline"
+              size="icon"
+              class="mt-6 text-red-400 hover:border-red-500 hover:text-red-300 shrink-0"
+              aria-label="Hapus kategori rules"
+              @click="removeRuleGroup(gIdx)"
+            >
+              <Trash2 class="w-3.5 h-3.5" />
+            </UiButton>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <UiLabel class="mb-0">Poin Aturan</UiLabel>
+              <UiButton variant="outline" size="sm" @click="addRuleItem(gIdx)">
+                <Plus class="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Tambah Poin</span>
+              </UiButton>
+            </div>
+            <div v-for="(_, iIdx) in group.items" :key="iIdx" class="flex items-center gap-2">
+              <UiInput v-model="group.items[iIdx]" type="text" class="h-9 text-xs" />
+              <UiButton
+                variant="outline"
+                size="icon"
+                class="text-red-400 hover:border-red-500 hover:text-red-300 shrink-0"
+                aria-label="Hapus poin aturan"
+                @click="removeRuleItem(gIdx, iIdx)"
+              >
+                <Trash2 class="w-3.5 h-3.5" />
+              </UiButton>
+            </div>
+          </div>
+        </div>
+      </div>
     </UiCard>
 
     <!-- 6. RECRUITMENT & JOIN MODAL -->
@@ -501,6 +778,18 @@ async function handleSave() {
           </div>
         </div>
 
+        <div class="pt-2 border-t border-white/10">
+          <UiLabel>Discord Webhook URL (Notifikasi Form Pendaftaran)</UiLabel>
+          <UiInput
+            v-model="form.joinModal.discordWebhookUrl"
+            type="url"
+            placeholder="https://discord.com/api/webhooks/..."
+          />
+          <p class="text-[11px] text-white/45 mt-1">
+            Opsional. Bila diisi, setiap pelamar baru dari tombol Join akan otomatis mengirim embed ke channel Discord ini. Disembunyikan dari pengunjung publik.
+          </p>
+        </div>
+
         <div class="pt-2">
           <div class="flex items-center justify-between mb-3">
             <UiLabel class="mb-0">Daftar Requirements</UiLabel>
@@ -556,14 +845,25 @@ async function handleSave() {
         </div>
       </div>
 
-      <div class="border-t border-white/10 pt-5 grid sm:grid-cols-2 gap-4">
-        <div>
-          <UiLabel>Label Link Discord (Footer)</UiLabel>
-          <UiInput v-model="form.footer.discordLabel" type="text" />
+      <div class="border-t border-white/10 pt-5 space-y-4">
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <UiLabel>Label Link Discord (Footer)</UiLabel>
+            <UiInput v-model="form.footer.discordLabel" type="text" />
+          </div>
+          <div>
+            <UiLabel>URL Link Discord (Footer)</UiLabel>
+            <UiInput v-model="form.footer.discordUrl" type="url" placeholder="https://dsc.gg/..." />
+          </div>
         </div>
+
         <div>
-          <UiLabel>URL Link Discord (Footer)</UiLabel>
-          <UiInput v-model="form.footer.discordUrl" type="url" placeholder="https://dsc.gg/..." />
+          <UiLabel>Discord Webhook URL (Notifikasi Rekrutmen)</UiLabel>
+          <UiInput
+            v-model="form.joinModal.discordWebhookUrl"
+            type="url"
+            placeholder="https://discord.com/api/webhooks/..."
+          />
         </div>
       </div>
     </UiCard>

@@ -11,7 +11,7 @@ import {
   TransitionChild,
   TransitionRoot,
 } from '@headlessui/vue';
-import { BookImage, BookOpen, ChevronDown, Compass, Home, Images, Layers, MapPin, Menu, Shield, Users, X } from 'lucide-vue-next';
+import { BookImage, BookOpen, ChevronDown, Compass, Home, Images, Layers, MapPin, Menu, ScrollText, Shield, Users, X } from 'lucide-vue-next';
 import { useSiteStore } from '@/stores/siteStore';
 
 const route = useRoute();
@@ -38,6 +38,7 @@ const navGroups = [
     links: [
       { to: '/structure', label: 'Divisi & Jabatan' },
       { to: '/members', label: 'Members' },
+      { to: '/rules', label: 'Rules & Protocol' },
     ],
   },
   {
@@ -275,6 +276,14 @@ function handleJoinClick() {
                 >
                   <Users class="w-4 h-4 text-gold" aria-hidden="true" />
                   <span>All Members</span>
+                </RouterLink>
+                <RouterLink
+                  to="/rules"
+                  class="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-white/5 hover:text-gold transition"
+                  active-class="bg-gold/15 text-gold font-semibold"
+                >
+                  <ScrollText class="w-4 h-4 text-gold" aria-hidden="true" />
+                  <span>Rules &amp; Protocol</span>
                 </RouterLink>
                 <RouterLink
                   to="/gallery"

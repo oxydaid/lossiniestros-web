@@ -18,8 +18,8 @@
   html {
     scroll-behavior: smooth;
     scroll-padding-top: 90px;
-    background-color: #171614;
-    color: #E8DFD0;
+    background-color: var(--color-dark);
+    color: var(--color-cream);
   }
 
   body {
@@ -27,7 +27,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid #C99A54;
+    outline: 2px solid var(--color-gold);
     outline-offset: 2px;
   }
 
@@ -47,33 +47,37 @@
 }
 
 .gold-line {
-  background: linear-gradient(90deg, #C99A54, transparent);
+  background: linear-gradient(90deg, var(--color-gold), transparent);
 }
 
 .outline-text {
-  -webkit-text-stroke: 1px rgba(201, 154, 84, 0.4);
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--color-gold) 40%, transparent);
   color: transparent;
 }
 
 .image-overlay {
-  background: linear-gradient(0deg, rgba(23, 22, 20, 0.92), rgba(23, 22, 20, 0.08) 80%);
+  background: linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--color-dark) 92%, transparent),
+    color-mix(in srgb, var(--color-dark) 8%, transparent) 80%
+  );
 }
 
 /* Custom Tailwind Typography styling for Cartel IC biographies */
 .prose-cartel {
-  --tw-prose-body: rgba(232, 223, 208, 0.8);
-  --tw-prose-headings: #E8DFD0;
-  --tw-prose-lead: rgba(232, 223, 208, 0.7);
-  --tw-prose-links: #C99A54;
-  --tw-prose-bold: #E8DFD0;
-  --tw-prose-counters: #C99A54;
-  --tw-prose-bullets: #C99A54;
+  --tw-prose-body: color-mix(in srgb, var(--color-cream) 80%, transparent);
+  --tw-prose-headings: var(--color-cream);
+  --tw-prose-lead: color-mix(in srgb, var(--color-cream) 70%, transparent);
+  --tw-prose-links: var(--color-gold);
+  --tw-prose-bold: var(--color-cream);
+  --tw-prose-counters: var(--color-gold);
+  --tw-prose-bullets: var(--color-gold);
   --tw-prose-hr: rgba(255, 255, 255, 0.1);
-  --tw-prose-quotes: #E8DFD0;
-  --tw-prose-quote-borders: #C99A54;
-  --tw-prose-captions: #92877A;
-  --tw-prose-code: #C99A54;
-  --tw-prose-pre-bg: #211E19;
+  --tw-prose-quotes: var(--color-cream);
+  --tw-prose-quote-borders: var(--color-gold);
+  --tw-prose-captions: var(--color-muted);
+  --tw-prose-code: var(--color-gold);
+  --tw-prose-pre-bg: var(--color-surface);
   --tw-prose-th-borders: rgba(255, 255, 255, 0.15);
   --tw-prose-td-borders: rgba(255, 255, 255, 0.08);
 }

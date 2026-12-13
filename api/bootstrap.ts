@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyReadCacheHeaders } from './_lib/cache.js';
-import { getSiteContent, listMembers } from './_lib/db.js';
+import { getSiteContent, listMembers, sanitizePublicSiteContent } from './_lib/db.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') {
@@ -16,7 +16,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     ]);
     applyReadCacheHeaders(res, isFresh);
     return res.status(200).json({
-      content,
+      content: sanitizePublicSiteContent(content),
       highCommand: hcRes.items,
     });
   } catch (err) {

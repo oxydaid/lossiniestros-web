@@ -163,3 +163,128 @@ test('thumbnail: only blob images go through the optimizer', async () => {
   assert.match(thumbUrl('https://s.public.blob.vercel-storage.com/a.webp'), /^\/_vercel\/image\?url=https%3A/);
   assert.equal(thumbUrl('/uploads/a.webp'), '/uploads/a.webp');
 });
+
+test('recruitment: public apply, admin review, and private webhook masking', async () => {
+  await fs.rm(dbFile, { force: true });
+  const recruitment = (await import('../api/recruitment')).default;
+  const contentApi = (await import('../api/content')).default;
+  const cookies = { lst_admin_session: await signAdminToken() };
+
+  // Save a webhook URL as admin and verify public GET masks it
+  const saveRes = await call(contentApi, {
+    method: 'PUT',
+    cookies,
+    body: { joinModal: { discordWebhookUrl: 'https://discord.com/api/webhooks/123/secret' } },
+  });
+  assert.equal(saveRes.code, 200);
+  const publicGet = await call(contentApi, { method: 'GET', query: {} });
+  assert.equal(publicGet.code, 200);
+  const publicJoin = (publicGet.body as unknown as { joinModal: { discordWebhookUrl?: string } }).joinModal;
+  assert.equal(publicJoin.discordWebhookUrl, '');
+
+  // Public application works without admin cookie
+  const bad = await call(recruitment, { method: 'POST', body: { ic_name: 'A', discord_tag: 'x', reason: '' } });
+  assert.equal(bad.code, 400);
+  const created = await call(recruitment, {
+    method: 'POST',
+    body: { ic_name: 'Mateo Tes', ooc_age: 22, discord_tag: 'mateo#001', active_hours: 'Malam', rp_experience: '2 tahun', reason: 'Ingin RP serius' },
+  });
+  assert.equal(created.code, 201);
+
+  // Admin list/update/delete requires auth
+  assert.equal((await call(recruitment, { method: 'GET' })).code, 401);
+  const listed = await call(recruitment, { method: 'GET', cookies });
+  assert.equal(listed.code, 200);
+  assert.equal((listed.body as unknown as { items: unknown[] }).items.length, 1);
+
+  const patched = await call(recruitment, {
+    method: 'PATCH',
+    query: { id: '1' },
+    cookies,
+    body: { status: 'accepted', admin_notes: 'Lolos interview' },
+  });
+  assert.equal(patched.code, 200);
+  assert.equal((patched.body as unknown as { status: string }).status, 'accepted');
+
+  assert.equal((await call(recruitment, { method: 'DELETE', query: { id: '1' }, cookies })).code, 200);
+
+  // Spam protection: honeypot, then 3 submissions per address
+  const apply = (ip: string, extra: object = {}) =>
+    call(recruitment, {
+      method: 'POST',
+      socket: { remoteAddress: ip },
+      body: { ic_name: 'Spam', discord_tag: 'spam', reason: 'x', ...extra },
+    });
+  assert.equal((await apply('bot', { hp_check: 'http://spam' })).code, 400);
+  for (let i = 0; i < 3; i++) assert.equal((await apply('c')).code, 201);
+  assert.equal((await apply('c')).code, 429);
+  assert.equal((await apply('d')).code, 201);
+});
+
+test('store: a masked bootstrap never replaces content the admin loaded', async () => {
+  const { createPinia, setActivePinia } = await import('pinia');
+  const { api } = await import('../src/services/api');
+  const { useSiteStore } = await import('../src/stores/siteStore');
+  const { DEFAULT_SITE_CONTENT } = await import('../src/data/defaultContent');
+  const withHook = (url: string) => ({
+    ...DEFAULT_SITE_CONTENT,
+    joinModal: { ...DEFAULT_SITE_CONTENT.joinModal, discordWebhookUrl: url },
+  });
+  api.getContent = async () => withHook('secret');
+  api.getBootstrap = async () => ({ content: withHook(''), highCommand: [] });
+  setActivePinia(createPinia());
+  const store = useSiteStore();
+  await store.loadFreshContent();
+  await store.fetchHomeData(true);
+  assert.equal(store.content.joinModal.discordWebhookUrl, 'secret');
+});
+
+test('backup & restore: exports complete snapshot and restores state', async () => {
+  await fs.rm(dbFile, { force: true });
+  const contentApi = (await import('../api/content')).default;
+  const cookies = { lst_admin_session: await signAdminToken() };
+
+  // Customize theme and create a member
+  await db.updateSiteContent({ theme: { gold: '#D94E5C' } as never });
+  await db.createMember({
+    ic_name: 'Backup Test',
+    avatar_url: 'https://example.com/a.jpg',
+    division: 'Security',
+    rank: 'Soldado',
+    bio: 'bio',
+    is_high_command: false,
+    display_order: 50,
+    status: 'Active',
+  });
+
+  // Unauthenticated backup denied
+  assert.equal((await call(contentApi, { method: 'GET', query: { action: 'backup' } })).code, 401);
+
+  const backupRes = await call(contentApi, { method: 'GET', query: { action: 'backup' }, cookies });
+  assert.equal(backupRes.code, 200);
+  const snapshot = backupRes.body as unknown as { schemaVersion: number; data: { siteContent: { theme: { gold: string } }; members: { ic_name: string }[] } };
+  assert.equal(snapshot.schemaVersion, 1);
+  assert.equal(snapshot.data.siteContent.theme.gold, '#D94E5C');
+  assert.ok(snapshot.data.members.some((m) => m.ic_name === 'Backup Test'));
+
+  // Wipe/reset db file and restore from snapshot
+  await fs.rm(dbFile, { force: true });
+  assert.equal((await db.getSiteContent()).theme.gold, '#C99A54');
+
+  const restoreRes = await call(contentApi, {
+    method: 'POST',
+    query: { action: 'restore' },
+    cookies,
+    body: { backup: snapshot, mode: 'full' },
+  });
+  assert.equal(restoreRes.code, 200);
+  assert.equal((await db.getSiteContent()).theme.gold, '#D94E5C');
+  const membersAfter = await db.listMembers({ limit: 50, page: 1 });
+  assert.ok(membersAfter.items.some((m) => m.ic_name === 'Backup Test'));
+
+  // A file missing a table must not empty it
+  const partial = { schemaVersion: 1, data: { siteContent: snapshot.data.siteContent } };
+  const refused = await call(contentApi, { method: 'POST', query: { action: 'restore' }, cookies, body: { backup: partial } });
+  assert.equal(refused.code, 400);
+  assert.equal((await db.listMembers({ limit: 50, page: 1 })).total, membersAfter.total);
+});

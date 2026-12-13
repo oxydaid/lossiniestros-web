@@ -36,6 +36,11 @@ const router = createRouter({
       component: () => import('@/views/SsrpStoryView.vue'),
     },
     {
+      path: '/rules',
+      name: 'rules',
+      component: () => import('@/views/RulesView.vue'),
+    },
+    {
       path: '/admin/login',
       name: 'admin-login',
       component: () => import('@/views/AdminLoginView.vue'),
@@ -81,10 +86,22 @@ const router = createRouter({
           meta: { title: 'Cerita SSRP' },
         },
         {
+          path: 'recruitment',
+          name: 'admin-recruitment',
+          component: () => import('@/components/admin/RecruitmentCrudTab.vue'),
+          meta: { title: 'Pelamar Rekrutmen' },
+        },
+        {
           path: 'seo',
           name: 'admin-seo',
           component: () => import('@/components/admin/SeoSettingsTab.vue'),
           meta: { title: 'SEO & Open Graph' },
+        },
+        {
+          path: 'backup',
+          name: 'admin-backup',
+          component: () => import('@/components/admin/BackupRestoreTab.vue'),
+          meta: { title: 'Backup & Migrasi' },
         },
       ],
     },

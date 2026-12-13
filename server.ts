@@ -16,6 +16,7 @@ import memberIdHandler from './api/members/[id]';
 import divisionsHandler from './api/divisions';
 import ranksHandler from './api/ranks';
 import galleryHandler from './api/gallery';
+import recruitmentHandler from './api/recruitment';
 import { storyPageMeta } from './api/_lib/stories';
 import uploadHandler from './api/upload';
 import { closeDatabase, getSiteContent } from './api/_lib/db';
@@ -132,6 +133,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, pa
   else if (pathname === '/api/divisions') handler = divisionsHandler;
   else if (pathname === '/api/ranks') handler = ranksHandler;
   else if (pathname === '/api/gallery') handler = galleryHandler;
+  else if (pathname === '/api/recruitment') handler = recruitmentHandler;
   else if (pathname === '/api/upload') handler = uploadHandler;
   else {
     const authMatch = pathname.match(/^\/api\/auth\/([^/]+)$/);

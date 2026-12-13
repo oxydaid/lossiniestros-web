@@ -1,8 +1,12 @@
 import type {
+  DatabaseBackupFile,
   DivisionItem,
   GalleryItem,
   GalleryPayload,
   PaginatedGallery,
+  RecruitmentApplication,
+  RecruitmentPayload,
+  RecruitmentStatus,
   Story,
   StoryPayload,
   StorySummary,
@@ -218,6 +222,46 @@ export const api = {
   logout(): Promise<{ authenticated: boolean }> {
     return request<{ authenticated: boolean }>('/api/auth/logout', {
       method: 'POST',
+    });
+  },
+  submitApplication(payload: RecruitmentPayload & { hp_check?: string }): Promise<RecruitmentApplication> {
+    return request<RecruitmentApplication>('/api/recruitment', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  getApplications(status?: string): Promise<{ items: RecruitmentApplication[] }> {
+    const qs = status && status !== 'ALL' ? `?status=${encodeURIComponent(status)}` : '';
+    return request<{ items: RecruitmentApplication[] }>(`/api/recruitment${qs}`, undefined, true);
+  },
+  updateApplication(
+    id: number,
+    patch: { status?: RecruitmentStatus; admin_notes?: string }
+  ): Promise<RecruitmentApplication> {
+    return request<RecruitmentApplication>(`/api/recruitment?id=${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+  },
+  deleteApplication(id: number): Promise<{ deleted: boolean; id: number }> {
+    return request<{ deleted: boolean; id: number }>(`/api/recruitment?id=${id}`, {
+      method: 'DELETE',
+    });
+  },
+  getBackup(): Promise<DatabaseBackupFile> {
+    return request<DatabaseBackupFile>('/api/content?action=backup', undefined, true);
+  },
+  restoreBackup(
+    backup: DatabaseBackupFile,
+    mode: 'full' | 'content-only' = 'full'
+  ): Promise<{
+    restored: boolean;
+    mode: 'full' | 'content-only';
+    counts: Record<string, number>;
+  }> {
+    return request('/api/content?action=restore', {
+      method: 'POST',
+      body: JSON.stringify({ backup, mode }),
     });
   },
 };
